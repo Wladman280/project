@@ -1,0 +1,20 @@
+/* Supplemental styles for the hero photo, imported by App.tsx */
+.hero-visual-photo { position: relative; isolation: isolate; }
+.hero-photo-classic { position: relative; overflow: hidden; border: 1px solid rgba(201,168,105,.45); background: #18212c; box-shadow: 0 24px 70px rgba(0,0,0,.3); }
+.hero-photo-classic img { display:block; width:100%; height:100%; object-fit:cover; object-position:center center; }
+.hero-photo-overlay { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:space-between; padding:22px; background:linear-gradient(to bottom,rgba(10,15,22,.12) 0%,transparent 42%,rgba(10,15,22,.15) 58%,rgba(10,15,22,.85) 100%); pointer-events:none; }
+.hero-photo-label { display:flex; align-items:center; gap:10px; color:#e4c27e; font-size:10px; letter-spacing:.2em; font-weight:600; }
+.photo-label-line { width:26px; height:1px; background:#c9a869; }
+.photo-caption-new { color:#f3eee5; }
+.photo-caption-new h3 { margin:0 0 7px; font-family:inherit; font-size:clamp(20px,3vw,29px); font-weight:400; letter-spacing:.03em; }
+.photo-caption-new p { margin:0; color:rgba(243,238,229,.76); font-size:12px; letter-spacing:.12em; }
+.photo-side-note { position:absolute; right:-24px; bottom:13%; display:flex; align-items:center; gap:12px; padding:16px 20px; color:#e7dfd1; background:#1b2430; border:1px solid rgba(201,168,105,.4); font-family:Georgia,serif; font-size:15px; line-height:1.5; z-index:2; }
+.side-note-number { color:#c9a869; font-size:24px; border-right:1px solid rgba(201,168,105,.35); padding-right:12px; }
+@media (max-width:600px) {
+  .hero-photo-overlay { padding:15px; }
+  .hero-photo-label { font-size:9px; letter-spacing:.14em; }
+  .photo-caption-new h3 { font-size:20px; }
+  .photo-caption-new p { font-size:10px; letter-spacing:.08em; }
+  .photo-side-note { right:-8px; bottom:10%; padding:11px 14px; font-size:13px; }
+  .side-note-number { font-size:20px; }
+}
