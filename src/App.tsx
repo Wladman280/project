@@ -7,7 +7,9 @@ const reviewData = reviews as Review[];
 const nav = ["Главная", "О преподавателе", "Обучение", "Отзывы", "Контакты"];
 
 /** Base path for assets (works with GitHub Pages base: '/project/') */
-const asset = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\//, "")}`;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const BASE: string = (import.meta as any).env?.BASE_URL ?? "/";
+const asset = (path: string) => `${BASE}${path.replace(/^\//, "")}`;
 
 function App() {
   const [active, setActive] = useState("Главная");
