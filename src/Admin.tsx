@@ -108,7 +108,7 @@ export default function Admin() {
 
       const { error: uploadError } = await supabase.storage
         .from("site-media")
-        .upload(filePath, photo, { upsert: true });
+        .upload(filePath, photo);
 
       if (uploadError) {
         setMessage("Ошибка загрузки фото: " + uploadError.message);
