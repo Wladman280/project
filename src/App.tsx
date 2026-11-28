@@ -431,9 +431,27 @@ function App() {
             >
               ×
             </button>
-            <div className="review-stars">★★★★★</div>
-            <h2>{selectedReview.name}</h2>
-            <p className="full-review">{selectedReview.text}</p>
+          
+<div className="review-stars">★★★★★</div>
+
+{selectedReview.image_path && (
+  <img
+    src={reviewImage(selectedReview.image_path)}
+    alt={selectedReview.name}
+    style={{
+      width: "130px",
+      height: "130px",
+      objectFit: "cover",
+      borderRadius: "50%",
+      display: "block",
+      margin: "20px auto",
+    }}
+  />
+)}
+
+<h2>{selectedReview.name}</h2>
+<p className="full-review">{selectedReview.text}</p>
+
           </div>
         </div>
       )}
