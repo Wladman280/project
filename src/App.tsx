@@ -155,13 +155,13 @@ const reviewImage = (path: string | null) => {
           </div>
 
           <div className="hero-visual">
-            <div className="hero-photo">
-              <img
-                <img
-  src={`https://omkwugadkrgeojxppcwl.supabase.co/storage/v1/object/public/site-media/teacher/profile.jpg?v=${Date.now()}`}
-  alt="Преподаватель немецкого языка"
-              />
-            </div>
+  <div className="hero-photo">
+    <img
+      src={`https://omkwugadkrgeojxppcwl.supabase.co/storage/v1/object/public/site-media/teacher/profile.jpg?v=2`}
+      alt="Преподаватель немецкого языка"
+    />
+  </div>
+</div>
             <div className="photo-caption">
               <span className="caption-dot"></span>
               <span>
