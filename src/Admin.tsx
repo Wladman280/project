@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import TeacherChats from "./TeacherChats";
+import Students from "./Students";
 import { AvatarUpload, teacherSitePhoto } from "./Avatar";
 
 type Review = {
@@ -18,6 +19,7 @@ const TEACHER_PHOTO_PATH = "teacher/profile.jpg";
 
 const TABS = [
   { id: "chats", label: "Сообщения" },
+  { id: "students", label: "Ученики" },
   { id: "reviews", label: "Отзывы" },
   { id: "photo", label: "Фото" },
 ] as const;
@@ -378,6 +380,14 @@ export default function Admin() {
           />
         </div>
 
+        <div hidden={tab !== "students"}>
+          <Students
+            key={user.id}
+            teacherId={user.id}
+            active={tab === "students"}
+          />
+        </div>
+
         <div hidden={tab !== "photo"}>
           <h2>Фото преподавателя</h2>
           {teacherCropFile && (
@@ -534,9 +544,9 @@ const styles: Record<string, React.CSSProperties> = {
   },
   tab: {
     position: "relative",
-    flex: 1,
-    padding: "12px 4px",
-    fontSize: 15,
+    flex: "1 1 auto",
+    padding: "12px 2px",
+    fontSize: 14,
     color: "#29251f",
     background: "#eee8de",
     border: 0,
@@ -544,9 +554,9 @@ const styles: Record<string, React.CSSProperties> = {
   },
   tabActive: {
     position: "relative",
-    flex: 1,
-    padding: "12px 4px",
-    fontSize: 15,
+    flex: "1 1 auto",
+    padding: "12px 2px",
+    fontSize: 14,
     fontWeight: 700,
     color: "#fff",
     background: "#8a672e",

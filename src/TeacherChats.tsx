@@ -8,6 +8,13 @@ import {
 import { supabase } from "./supabase";
 import Chat from "./Chat";
 import Avatar from "./Avatar";
+import {
+  CreateGroup,
+  GroupChat,
+  GroupRow,
+  GroupSettings,
+  useGroups,
+} from "./Groups";
 
 type Student = { id: string; full_name: string | null };
 
@@ -103,7 +110,15 @@ export default function TeacherChats({
   const [unread, setUnread] = useState<Record<string, number>>({});
   const [last, setLast] = useState<Record<string, LastMessage>>({});
   const [selected, setSelected] = useState<string | null>(null);
-  const [renaming, setRenaming] = useState(false);
+  // Что открыто под шапкой личного чата
+  const [panel, setPanel] = useState<"rename" | "group" | null>(null);
+  const [groupId, setGroupId] = useState<number | null>(null);
+  const [creating, setCreating] = useState(false);
+  const {
+    groups,
+    error: groupsError,
+    reload: reloadGroups,
+  } = useGroups();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const requestRef = useRef(0);
@@ -182,6 +197,11 @@ export default function TeacherChats({
     };
   }, [load]);
 
+  // Подхватывает учеников и имена, изменённые на другой вкладке
+  useEffect(() => {
+    if (active) load();
+  }, [active, load]);
+
   // Сначала диалоги с новыми сообщениями, затем самые свежие
   const sorted = [...students].sort(
     (a, b) =>
@@ -192,8 +212,28 @@ export default function TeacherChats({
       studentName(a).localeCompare(studentName(b), "ru")
   );
 
-  const total = Object.values(unread).reduce((sum, n) => sum + n, 0);
+  const total =
+    Object.values(unread).reduce((sum, n) => sum + n, 0) +
+    groups.reduce((sum, g) => sum + g.unread, 0);
   const current = students.find((s) => s.id === selected);
+  const group = groups.find((g) => g.id === groupId);
+  const candidates = students
+    .map((s) => ({ id: s.id, name: studentName(s) }))
+    .sort((a, b) => a.name.localeCompare(b.name, "ru"));
+
+  const openGroup = (id: number) => {
+    setSelected(null);
+    setPanel(null);
+    setCreating(false);
+    setGroupId(id);
+    reloadGroups();
+  };
+
+  const closeGroup = () => {
+    setGroupId(null);
+    setPanel(null);
+    reloadGroups();
+  };
 
   useEffect(() => {
     onUnread(total);
@@ -208,7 +248,40 @@ export default function TeacherChats({
 
       {error && <p role="alert">{error}</p>}
 
-      {current ? (
+      {group ? (
+        <GroupChat
+          key={group.id}
+          group={group}
+          userId={teacherId}
+          teacherId={teacherId}
+          visible={active}
+          onBack={closeGroup}
+          action={
+            <button
+              type="button"
+              style={styles.headerButton}
+              onClick={() => setPanel(panel ? null : "group")}
+            >
+              {panel ? "Закрыть" : "Участники"}
+            </button>
+          }
+          panel={(people, reloadPeople) =>
+            panel && (
+              <GroupSettings
+                key={group.id}
+                group={group}
+                teacherId={teacherId}
+                people={people}
+                candidates={candidates}
+                onChanged={async () => {
+                  await Promise.all([reloadPeople(), reloadGroups()]);
+                }}
+                onDeleted={closeGroup}
+              />
+            )
+          }
+        />
+      ) : current ? (
         <Chat
           key={current.id}
           studentId={current.id}
@@ -219,31 +292,82 @@ export default function TeacherChats({
           teacherId={teacherId}
           onBack={() => {
             setSelected(null);
-            setRenaming(false);
+            setPanel(null);
             load();
           }}
           action={
-            <button
-              type="button"
-              style={styles.headerButton}
-              onClick={() => setRenaming((open) => !open)}
-            >
-              Изменить имя
-            </button>
+            <>
+              <button
+                type="button"
+                style={styles.headerButton}
+                aria-label="Изменить имя"
+                onClick={() =>
+                  setPanel(panel === "rename" ? null : "rename")
+                }
+              >
+                ✎
+              </button>
+              <button
+                type="button"
+                style={styles.headerButton}
+                onClick={() => setPanel(panel === "group" ? null : "group")}
+              >
+                + Участник
+              </button>
+            </>
           }
           panel={
-            renaming && (
+            panel === "rename" ? (
               <RenameStudent
                 key={current.id}
                 student={current}
                 onSaved={load}
-                onClose={() => setRenaming(false)}
+                onClose={() => setPanel(null)}
               />
-            )
+            ) : panel === "group" ? (
+              <CreateGroup
+                key={current.id}
+                candidates={candidates}
+                first={{ id: current.id, name: studentName(current) }}
+                onCreated={openGroup}
+                onCancel={() => setPanel(null)}
+              />
+            ) : null
           }
         />
       ) : (
         <>
+          <h3 style={styles.section}>Общие чаты</h3>
+          {groupsError && <p role="alert">{groupsError}</p>}
+          {creating ? (
+            <CreateGroup
+              candidates={candidates}
+              onCreated={openGroup}
+              onCancel={() => setCreating(false)}
+            />
+          ) : (
+            <>
+              <div style={styles.list}>
+                {groups.map((item) => (
+                  <GroupRow
+                    key={item.id}
+                    group={item}
+                    userId={teacherId}
+                    onClick={() => openGroup(item.id)}
+                  />
+                ))}
+              </div>
+              <button
+                type="button"
+                style={styles.back}
+                onClick={() => setCreating(true)}
+              >
+                + Общий чат
+              </button>
+            </>
+          )}
+
+          <h3 style={styles.section}>Личные чаты</h3>
           {loading && <p>Загружаем учеников…</p>}
           {!loading && !error && !students.length && <p>Учеников пока нет.</p>}
 
@@ -255,7 +379,10 @@ export default function TeacherChats({
                   type="button"
                   key={student.id}
                   style={styles.student}
-                  onClick={() => setSelected(student.id)}
+                  onClick={() => {
+                    setPanel(null);
+                    setSelected(student.id);
+                  }}
                 >
                   <Avatar
                     userId={student.id}
@@ -279,7 +406,14 @@ export default function TeacherChats({
             })}
           </div>
 
-          <button type="button" style={styles.back} onClick={() => load()}>
+          <button
+            type="button"
+            style={styles.back}
+            onClick={() => {
+              load();
+              reloadGroups();
+            }}
+          >
             Обновить список
           </button>
         </>
@@ -302,6 +436,7 @@ const styles = {
     margin: "0 0 14px",
     fontSize: 20,
   },
+  section: { margin: "16px 0 8px", fontSize: 16 },
   headerButton: {
     flexShrink: 0,
     padding: "8px 10px",

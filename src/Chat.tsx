@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -10,11 +11,11 @@ import Avatar, { teacherSitePhoto } from "./Avatar";
 
 type Message = {
   id: number;
-  student_id: string;
   sender_id: string;
   body: string;
   created_at: string;
   read_at: string | null;
+  edited_at?: string | null;
 };
 
 // Объединяет списки без повторов и сортирует по порядку отправки
@@ -23,9 +24,15 @@ const merge = (a: Message[], b: Message[]) =>
     (x, y) => x.id - y.id
   );
 
-/** Диалог одного ученика. studentId: чей диалог, userId: кто сейчас пишет */
+/**
+ * Переписка на весь экран. Личный диалог: studentId (чей диалог),
+ * общий чат: groupId. userId: кто сейчас пишет
+ */
 export default function Chat({
-  studentId,
+  studentId = "",
+  groupId,
+  names = {},
+  subtitle,
   userId,
   visible = true,
   onUnread,
@@ -37,7 +44,12 @@ export default function Chat({
   action,
   panel,
 }: {
-  studentId: string;
+  studentId?: string;
+  groupId?: number;
+  /** Имена участников общего чата по их id */
+  names?: Record<string, string>;
+  /** Вторая строка в шапке */
+  subtitle?: string;
   userId: string;
   /** false, когда чат скрыт на другой вкладке */
   visible?: boolean;
@@ -53,6 +65,10 @@ export default function Chat({
   action?: ReactNode;
   panel?: ReactNode;
 }) {
+  const isGroup = groupId !== undefined;
+  const table = isGroup ? "group_messages" : "messages";
+  const column = isGroup ? "group_id" : "student_id";
+  const chatId: string | number = groupId ?? studentId;
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(true);
@@ -61,6 +77,18 @@ export default function Chat({
   const [busy, setBusy] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // Что пришло и что удалено, пока чат открыт: чтобы запоздавший ответ
+  // сервера не потерял новое сообщение и не вернул удалённое
+  const addedRef = useRef<Message[]>([]);
+  const removedRef = useRef(new Set<number>());
+  const changedRef = useRef<Partial<Message>[]>([]);
+  // Сообщение с открытыми действиями и сообщение, которое редактируется
+  const [menu, setMenu] = useState<number | null>(null);
+  const [editing, setEditing] = useState<number | null>(null);
+  // Недописанный текст, пока учитель правит старое сообщение
+  const draftRef = useRef("");
+  // До какого сообщения общего чата уже отмечено прочтение
+  const readRef = useRef(0);
   // Видимая часть экрана: уменьшается, когда открыта клавиатура телефона
   const [screen, setScreen] = useState<{ top: number; height: number } | null>(
     null
@@ -99,24 +127,56 @@ export default function Chat({
     if (input.scrollHeight) input.style.height = input.scrollHeight + 2 + "px";
   }, [text, visible]);
 
+  const drop = useCallback((id: number) => {
+    removedRef.current.add(id);
+    setMessages((old) => old.filter((m) => m.id !== id));
+  }, []);
+
+  const change = useCallback((next: Partial<Message>) => {
+    changedRef.current.push(next);
+    setMessages((old) =>
+      old.map((m) => (m.id === next.id ? { ...m, ...next } : m))
+    );
+  }, []);
+
   useEffect(() => {
     let active = true;
+    let latest = 0;
+
+    const add = (message: Message) => {
+      addedRef.current.push(message);
+      setMessages((old) => merge(old, [message]));
+    };
 
     const load = async () => {
+      const request = ++latest;
+      const since = addedRef.current.length;
+      const changedSince = changedRef.current.length;
       const { data, error } = await supabase
-        .from("messages")
+        .from(table)
         .select("*")
-        .eq("student_id", studentId)
+        .eq(column, chatId)
         .order("id", { ascending: false })
         .limit(200);
 
-      if (!active) return;
+      // Пока ждали ответ, мог начаться более новый запрос
+      if (!active || request !== latest) return;
 
       if (error) {
         setLoadError("Не удалось загрузить сообщения: " + error.message);
       } else {
         setLoadError("");
-        setMessages((old) => merge(old, (data ?? []) as Message[]));
+        // Список с сервера заменяет старый: так исчезают удалённые
+        const changes = changedRef.current.slice(changedSince);
+        setMessages(
+          merge((data ?? []) as Message[], addedRef.current.slice(since))
+            .filter((m) => !removedRef.current.has(m.id))
+            .map((m) =>
+              changes
+                .filter((c) => c.id === m.id)
+                .reduce<Message>((full, c) => ({ ...full, ...c }), m)
+            )
+        );
       }
       setLoading(false);
     };
@@ -125,19 +185,39 @@ export default function Chat({
 
     // Новые сообщения приходят сразу, без обновления страницы
     const channel = supabase
-      .channel(`chat:${studentId}:${Math.random()}`)
+      .channel(`chat:${chatId}:${Math.random()}`)
       .on(
         "postgres_changes",
         {
           event: "INSERT",
           schema: "public",
-          table: "messages",
-          filter: `student_id=eq.${studentId}`,
+          table,
+          filter: `${column}=eq.${chatId}`,
         },
         (payload) => {
-          if (active) {
-            setMessages((old) => merge(old, [payload.new as Message]));
-          }
+          if (active) add(payload.new as Message);
+        }
+      )
+      // Исправленный текст и отметки о прочтении
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table,
+          filter: `${column}=eq.${chatId}`,
+        },
+        (payload) => {
+          if (active) change(payload.new as Message);
+        }
+      )
+      // Удаления Supabase не умеет отбирать по чату, приходит только id
+      .on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table },
+        (payload) => {
+          const id = (payload.old as { id?: number }).id;
+          if (active && id !== undefined) drop(id);
         }
       )
       .subscribe((status) => {
@@ -156,23 +236,42 @@ export default function Chat({
       document.removeEventListener("visibilitychange", onVisible);
       supabase.removeChannel(channel);
     };
-  }, [studentId]);
+  }, [table, column, chatId, drop, change]);
 
   useEffect(() => {
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
   }, [messages.length, visible, screen?.height]);
 
-  const unreadCount = messages.filter(
-    (m) => m.sender_id !== userId && !m.read_at
-  ).length;
+  const unreadCount = isGroup
+    ? 0
+    : messages.filter((m) => m.sender_id !== userId && !m.read_at).length;
 
   useEffect(() => {
     onUnread?.(unreadCount);
   }, [unreadCount, onUnread]);
 
-  // Отмечаем входящие сообщения прочитанными
+  // В общем чате каждый запоминает, до какого сообщения дочитал
   useEffect(() => {
+    const newest = messages.length ? messages[messages.length - 1].id : 0;
+    if (!isGroup || !visible || document.hidden) return;
+    if (newest <= readRef.current) return;
+
+    readRef.current = newest;
+    supabase
+      .from("group_members")
+      .update({ last_read_id: newest })
+      .eq("group_id", chatId)
+      .eq("user_id", userId)
+      .then(({ error }) => {
+        // Не получилось: попробуем при следующем обновлении
+        if (error) readRef.current = 0;
+      });
+  }, [messages, isGroup, chatId, userId, visible]);
+
+  // Отмечаем входящие личные сообщения прочитанными
+  useEffect(() => {
+    if (isGroup) return;
     const ids = messages
       .filter((m) => m.sender_id !== userId && !m.read_at)
       .map((m) => m.id);
@@ -190,25 +289,73 @@ export default function Chat({
           old.map((m) => (ids.includes(m.id) ? { ...m, read_at: readAt } : m))
         );
       });
-  }, [messages, userId, visible]);
+  }, [messages, isGroup, userId, visible]);
+
+  const stopEdit = useCallback(() => {
+    setEditing(null);
+    setText(draftRef.current);
+    setSendError("");
+  }, []);
+
+  const startEdit = (message: Message) => {
+    if (editing === null) draftRef.current = text;
+    setEditing(message.id);
+    setText(message.body);
+    setMenu(null);
+    setSendError("");
+    // Сразу из нажатия: так iPhone открывает клавиатуру
+    inputRef.current?.focus();
+  };
+
+  // Редактируемое сообщение могли удалить с другого устройства
+  useEffect(() => {
+    if (editing !== null && !messages.some((m) => m.id === editing)) {
+      stopEdit();
+    }
+  }, [messages, editing, stopEdit]);
+
+  const saveEdit = async (id: number, body: string) => {
+    if (messages.find((m) => m.id === id)?.body === body) {
+      stopEdit();
+      return;
+    }
+
+    setBusy(true);
+    setSendError("");
+
+    const { data, error } = await supabase.rpc(
+      isGroup ? "edit_group_message" : "edit_message",
+      { message_id: id, new_body: body }
+    );
+
+    if (error) {
+      setSendError("Изменение не сохранено: " + error.message);
+    } else {
+      change(data as Message);
+      stopEdit();
+    }
+    setBusy(false);
+  };
 
   const send = async (e: FormEvent) => {
     e.preventDefault();
     const body = text.trim();
     if (!body || busy) return;
+    if (editing !== null) return saveEdit(editing, body);
 
     setBusy(true);
     setSendError("");
 
     const { data, error } = await supabase
-      .from("messages")
-      .insert({ student_id: studentId, body })
+      .from(table)
+      .insert({ [column]: chatId, body })
       .select()
       .single();
 
     if (error) {
       setSendError("Сообщение не отправлено: " + error.message);
     } else {
+      addedRef.current.push(data as Message);
       setMessages((old) => merge(old, [data as Message]));
       setText("");
     }
@@ -216,6 +363,36 @@ export default function Chat({
   };
 
   const teacherIsMe = userId === teacherId;
+
+  const remove = async (id: number) => {
+    setMenu(null);
+    if (
+      !window.confirm(
+        isGroup
+          ? "Удалить это сообщение? Оно исчезнет у всех участников."
+          : "Удалить это сообщение? Оно исчезнет и у вас, и у ученика."
+      )
+    ) {
+      return;
+    }
+    setSendError("");
+
+    // select() покажет, действительно ли база удалила строку
+    const { data, error } = await supabase
+      .from(table)
+      .delete()
+      .eq("id", id)
+      .select("id");
+
+    if (error || !data?.length) {
+      setSendError(
+        "Сообщение не удалено: " +
+          (error?.message ?? "нет права на удаление или его уже нет")
+      );
+    } else {
+      drop(id);
+    }
+  };
 
   const avatar = (id: string, name: string) => (
     <Avatar
@@ -250,7 +427,10 @@ export default function Chat({
           fallback={peerId && peerId === teacherId ? teacherSitePhoto() : ""}
           size={40}
         />
-        <strong style={styles.title}>{title}</strong>
+        <div style={styles.heading}>
+          <strong style={styles.title}>{title}</strong>
+          {subtitle && <small style={styles.subtitle}>{subtitle}</small>}
+        </div>
         {action}
       </header>
 
@@ -268,33 +448,84 @@ export default function Chat({
               ? teacherIsMe
                 ? "Учитель"
                 : myName || "Я"
-              : title;
+              : !isGroup
+                ? title
+                : m.sender_id === teacherId
+                  ? "Учитель"
+                  : names[m.sender_id] || "Участник";
             return (
-              <div
-                key={m.id}
-                style={{
-                  ...styles.row,
-                  flexDirection: mine ? "row-reverse" : "row",
-                }}
-              >
-                {avatar(m.sender_id, name)}
+              <div key={m.id}>
                 <div
                   style={{
-                    ...styles.bubble,
-                    background: mine ? "var(--gold)" : "var(--panel2)",
-                    color: mine ? "#111720" : "#f3f1ec",
+                    ...styles.row,
+                    flexDirection: mine ? "row-reverse" : "row",
                   }}
                 >
-                  {m.body}
-                  <small style={styles.time}>
-                    {new Date(m.created_at).toLocaleString("ru-RU", {
-                      day: "2-digit",
-                      month: "2-digit",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </small>
+                  {avatar(m.sender_id, name)}
+                  <div
+                    style={{
+                      ...styles.bubble,
+                      // Учителю нужно место для кнопки действий
+                      maxWidth: `calc(100% - ${teacherIsMe ? 116 : 80}px)`,
+                      background: mine ? "var(--gold)" : "var(--panel2)",
+                      color: mine ? "#111720" : "#f3f1ec",
+                      outline:
+                        editing === m.id ? "2px solid #fff" : undefined,
+                    }}
+                  >
+                    {isGroup && !mine && (
+                      <span style={styles.author}>{name}</span>
+                    )}
+                    {m.body}
+                    <small style={styles.time}>
+                      {m.edited_at && "изменено · "}
+                      {new Date(m.created_at).toLocaleString("ru-RU", {
+                        day: "2-digit",
+                        month: "2-digit",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </small>
+                  </div>
+                  {teacherIsMe && (
+                    <button
+                      type="button"
+                      style={styles.more}
+                      aria-label="Действия с сообщением"
+                      aria-expanded={menu === m.id}
+                      onClick={() => setMenu(menu === m.id ? null : m.id)}
+                    >
+                      ⋯
+                    </button>
+                  )}
                 </div>
+                {menu === m.id && (
+                  <div
+                    // Меню у нижнего края сразу прокручивается в видимую часть
+                    ref={showMenu}
+                    style={{
+                      ...styles.menu,
+                      justifyContent: mine ? "flex-end" : "flex-start",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      style={styles.action}
+                      disabled={busy}
+                      onClick={() => startEdit(m)}
+                    >
+                      Изменить
+                    </button>
+                    <button
+                      type="button"
+                      style={{ ...styles.action, color: "#ff9d9d" }}
+                      disabled={busy}
+                      onClick={() => remove(m.id)}
+                    >
+                      Удалить
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -305,6 +536,20 @@ export default function Chat({
         <p role="alert" style={styles.alert}>
           {sendError || loadError}
         </p>
+      )}
+
+      {editing !== null && (
+        <div style={styles.editing}>
+          <span>Редактирование сообщения</span>
+          <button
+            type="button"
+            style={styles.action}
+            disabled={busy}
+            onClick={stopEdit}
+          >
+            Отмена
+          </button>
+        </div>
       )}
 
       <form onSubmit={send} style={styles.composer}>
@@ -323,19 +568,31 @@ export default function Chat({
             ...styles.send,
             opacity: busy || !text.trim() ? 0.45 : 1,
           }}
-          aria-label="Отправить"
+          aria-label={editing !== null ? "Сохранить" : "Отправить"}
           disabled={busy || !text.trim()}
           // Клавиатура телефона не закрывается после отправки
           onPointerDown={(e) => e.preventDefault()}
         >
           <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" strokeWidth="2.6" />
+            <path
+              d={
+                editing !== null
+                  ? "M5 12.5l4.5 4.5L19 7.5"
+                  : "M12 19V5M5 12l7-7 7 7"
+              }
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.6"
+            />
           </svg>
         </button>
       </form>
     </div>
   );
 }
+
+const showMenu = (element: HTMLDivElement | null) =>
+  element?.scrollIntoView({ block: "nearest" });
 
 const styles = {
   // Чат занимает весь экран поверх остальной страницы
@@ -361,13 +618,28 @@ const styles = {
     background: "var(--panel)",
     borderBottom: "1px solid var(--line)",
   },
+  heading: { flex: 1, minWidth: 0 },
   title: {
-    flex: 1,
-    minWidth: 0,
+    display: "block",
     fontSize: 17,
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap" as const,
+  },
+  subtitle: {
+    display: "block",
+    fontSize: 12,
+    color: "var(--muted)",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap" as const,
+  },
+  author: {
+    display: "block",
+    marginBottom: 2,
+    fontSize: 13,
+    fontWeight: 700,
+    color: "var(--gold)",
   },
   icon: {
     display: "flex",
@@ -381,6 +653,9 @@ const styles = {
     border: 0,
   },
   panel: {
+    flexShrink: 0,
+    maxHeight: "65%",
+    overflowY: "auto" as const,
     padding: "10px 12px",
     background: "var(--panel)",
     borderBottom: "1px solid var(--line)",
@@ -405,7 +680,6 @@ const styles = {
   },
   row: { display: "flex", alignItems: "flex-end", gap: 8 },
   bubble: {
-    maxWidth: "calc(100% - 80px)",
     padding: "9px 13px",
     borderRadius: 16,
     fontSize: 16,
@@ -419,6 +693,38 @@ const styles = {
     fontSize: 11,
     opacity: 0.7,
     textAlign: "right" as const,
+  },
+  more: {
+    alignSelf: "center",
+    flexShrink: 0,
+    width: 32,
+    height: 36,
+    padding: 0,
+    fontSize: 22,
+    color: "var(--muted)",
+    background: "transparent",
+    border: 0,
+  },
+  menu: { display: "flex", gap: 8, padding: "6px 40px 0" },
+  action: {
+    padding: "8px 14px",
+    fontSize: 14,
+    color: "#f3f1ec",
+    background: "var(--panel)",
+    border: "1px solid var(--line)",
+    borderRadius: 8,
+  },
+  editing: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    width: "100%",
+    maxWidth: 760,
+    margin: "0 auto",
+    padding: "6px 12px 0",
+    fontSize: 14,
+    color: "var(--gold)",
   },
   alert: { margin: 0, padding: "8px 12px", background: "#5a2323" },
   composer: {

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
-import Chat from "./Chat";
+import StudentChats from "./StudentChats";
 import { AvatarUpload } from "./Avatar";
 
 const TABS = [
@@ -227,16 +227,14 @@ export default function Cabinet({
 
           {/* Разделы только скрываются, поэтому набранный текст не теряется */}
           <div hidden={tab !== "chat"}>
-            <Chat
-              studentId={user.id}
+            {tab === "chat" && <h2 style={styles.heading}>Чаты</h2>}
+            <StudentChats
               userId={user.id}
-              visible={tab === "chat"}
-              onUnread={setUnread}
-              title="Учитель"
-              peerId={teacherId}
               teacherId={teacherId}
               myName={savedName}
-              onBack={() => openTab(lastTab)}
+              visible={tab === "chat"}
+              onUnread={setUnread}
+              onExit={() => openTab(lastTab)}
             />
           </div>
 
