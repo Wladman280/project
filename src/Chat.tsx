@@ -21,11 +21,14 @@ export default function Chat({
   studentId,
   userId,
   visible = true,
+  onUnread,
 }: {
   studentId: string;
   userId: string;
   /** false, когда чат скрыт на другой вкладке */
   visible?: boolean;
+  /** Сообщает число непрочитанных входящих сообщений */
+  onUnread?: (count: number) => void;
 }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState("");
@@ -98,6 +101,14 @@ export default function Chat({
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
   }, [messages.length, visible]);
+
+  const unreadCount = messages.filter(
+    (m) => m.sender_id !== userId && !m.read_at
+  ).length;
+
+  useEffect(() => {
+    onUnread?.(unreadCount);
+  }, [unreadCount, onUnread]);
 
   // Отмечаем входящие сообщения прочитанными
   useEffect(() => {

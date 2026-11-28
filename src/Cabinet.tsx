@@ -3,6 +3,19 @@ import type { User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import Chat from "./Chat";
 
+const TABS = [
+  { id: "chat", label: "Чат" },
+  { id: "tasks", label: "Задания" },
+  { id: "materials", label: "Материалы" },
+  { id: "profile", label: "Профиль" },
+] as const;
+
+type Tab = (typeof TABS)[number]["id"];
+
+// Открытая вкладка хранится в адресе и не сбрасывается при обновлении
+const tabFromAddress = (): Tab =>
+  TABS.find((t) => "#" + t.id === window.location.hash)?.id ?? "chat";
+
 /** Личный кабинет ученика */
 export default function Cabinet({
   user,
@@ -14,7 +27,8 @@ export default function Cabinet({
   const [status, setStatus] = useState<"loading" | "student" | "teacher" | "error">("loading");
   const [name, setName] = useState("");
   const [savedName, setSavedName] = useState("");
-  const [chatOpen, setChatOpen] = useState(false);
+  const [tab, setTab] = useState<Tab>(tabFromAddress);
+  const [unread, setUnread] = useState(0);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [password, setPassword] = useState("");
@@ -100,6 +114,16 @@ export default function Cabinet({
     setBusy(false);
   };
 
+  const openTab = (next: Tab) => {
+    setTab(next);
+    setMessage("");
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + window.location.search + "#" + next
+    );
+  };
+
   const changePassword = async (e: FormEvent) => {
     e.preventDefault();
     setPasswordMessage("");
@@ -144,22 +168,6 @@ export default function Cabinet({
       {status === "student" && (
         <>
           <h1 style={styles.title}>Здравствуйте{savedName ? `, ${savedName}` : ""}!</h1>
-          <p>{user.email}</p>
-
-          <button
-            className="button-gold"
-            onClick={() => setChatOpen((open) => !open)}
-            aria-expanded={chatOpen}
-          >
-            {chatOpen ? "Закрыть чат" : "Чат с учителем"}
-          </button>
-
-          {chatOpen && (
-            <>
-              <h2 style={styles.heading}>Чат с учителем</h2>
-              <Chat studentId={user.id} userId={user.id} />
-            </>
-          )}
 
           {/* Имя задаётся один раз, после этого форма не нужна */}
           {!savedName.trim() && (
@@ -187,46 +195,90 @@ export default function Cabinet({
             </>
           )}
 
-          <h2 style={styles.heading}>Смена пароля</h2>
-          <form onSubmit={changePassword}>
-            <input
-              style={styles.input}
-              type="password"
-              placeholder="Новый пароль (не короче 8 знаков)"
-              aria-label="Новый пароль"
-              autoComplete="new-password"
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-            <input
-              style={styles.input}
-              type="password"
-              placeholder="Повторите новый пароль"
-              aria-label="Повторите новый пароль"
-              autoComplete="new-password"
-              value={passwordRepeat}
-              onChange={(e) => setPasswordRepeat(e.target.value)}
-              required
-            />
-            <button
-              className="button-outline"
-              disabled={passwordBusy || !password || !passwordRepeat}
-            >
-              {passwordBusy ? "Меняем…" : "Изменить пароль"}
-            </button>
-          </form>
-          {passwordMessage && <p role="status">{passwordMessage}</p>}
+          <nav style={styles.tabs} aria-label="Разделы кабинета">
+            {TABS.map((item) => (
+              <button
+                type="button"
+                key={item.id}
+                style={tab === item.id ? styles.tabActive : styles.tab}
+                aria-current={tab === item.id ? "page" : undefined}
+                onClick={() => openTab(item.id)}
+              >
+                {item.label}
+                {item.id === "chat" && unread > 0 && (
+                  <span style={styles.badge}>{unread}</span>
+                )}
+              </button>
+            ))}
+          </nav>
 
-          <h2 style={styles.heading}>Расписание и материалы</h2>
-          <p>Скоро появятся здесь.</p>
+          {/* Разделы только скрываются, поэтому набранный текст не теряется */}
+          <div hidden={tab !== "chat"}>
+            <h2 style={styles.heading}>Чат с учителем</h2>
+            <Chat
+              studentId={user.id}
+              userId={user.id}
+              visible={tab === "chat"}
+              onUnread={setUnread}
+            />
+          </div>
+
+          <div hidden={tab !== "tasks"}>
+            <h2 style={styles.heading}>Задания</h2>
+            <p>Здесь появятся домашние задания.</p>
+          </div>
+
+          <div hidden={tab !== "materials"}>
+            <h2 style={styles.heading}>Материалы</h2>
+            <p>Здесь появятся учебные материалы.</p>
+          </div>
+
+          <div hidden={tab !== "profile"}>
+            <h2 style={styles.heading}>Профиль</h2>
+            <p>{user.email}</p>
+
+            <h2 style={styles.heading}>Смена пароля</h2>
+            <form onSubmit={changePassword}>
+              <input
+                style={styles.input}
+                type="password"
+                placeholder="Новый пароль (не короче 8 знаков)"
+                aria-label="Новый пароль"
+                autoComplete="new-password"
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+              <input
+                style={styles.input}
+                type="password"
+                placeholder="Повторите новый пароль"
+                aria-label="Повторите новый пароль"
+                autoComplete="new-password"
+                value={passwordRepeat}
+                onChange={(e) => setPasswordRepeat(e.target.value)}
+                required
+              />
+              <button
+                className="button-outline"
+                disabled={passwordBusy || !password || !passwordRepeat}
+              >
+                {passwordBusy ? "Меняем…" : "Изменить пароль"}
+              </button>
+            </form>
+            {passwordMessage && <p role="status">{passwordMessage}</p>}
+          </div>
         </>
       )}
 
       {message && <p role="status">{message}</p>}
 
-      <button className="button-quiet" onClick={onLogout}>
+      <button
+        className="button-quiet"
+        style={{ display: "block", marginTop: 24 }}
+        onClick={onLogout}
+      >
         Выйти
       </button>
     </>
@@ -241,7 +293,41 @@ const styles = {
     letterSpacing: 0,
     overflowWrap: "anywhere" as const,
   },
-  heading: { fontSize: 20, margin: "30px 0 12px" },
+  heading: { fontSize: 20, margin: "22px 0 12px" },
+  tabs: {
+    display: "grid",
+    gridTemplateColumns: "1fr 1fr",
+    gap: 8,
+    marginTop: 8,
+  },
+  tab: {
+    position: "relative" as const,
+    padding: "13px 6px",
+    fontSize: 15,
+    color: "inherit",
+    background: "var(--bg)",
+    border: "1px solid var(--line)",
+  },
+  tabActive: {
+    position: "relative" as const,
+    padding: "13px 6px",
+    fontSize: 15,
+    fontWeight: 700,
+    color: "#111720",
+    background: "var(--gold)",
+    border: "1px solid var(--gold)",
+  },
+  badge: {
+    position: "absolute" as const,
+    top: -7,
+    right: -4,
+    minWidth: 20,
+    padding: "1px 6px",
+    borderRadius: 10,
+    fontSize: 12,
+    background: "#b3352f",
+    color: "#fff",
+  },
   input: {
     display: "block",
     width: "100%",
