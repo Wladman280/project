@@ -7,6 +7,7 @@ import {
 } from "react";
 import { supabase } from "./supabase";
 import Chat from "./Chat";
+import Avatar from "./Avatar";
 
 type Student = { id: string; full_name: string | null };
 
@@ -20,16 +21,17 @@ type LastMessage = {
 const studentName = (s: Student) =>
   s.full_name?.trim() || `Без имени (${s.id.slice(0, 4)})`;
 
-/** Кнопка и форма для смены имени ученика */
+/** Форма смены имени ученика */
 function RenameStudent({
   student,
   onSaved,
+  onClose,
 }: {
   student: Student;
   onSaved: () => void;
+  onClose: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(student.full_name ?? "");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -49,59 +51,39 @@ function RenameStudent({
       .select()
       .single();
 
+    setBusy(false);
     if (error) {
       setMessage("Имя не изменено: " + error.message);
     } else {
-      setOpen(false);
-      setMessage("Имя изменено.");
       onSaved();
+      onClose();
     }
-    setBusy(false);
   };
 
   return (
-    <div style={styles.rename}>
-      {open ? (
-        <form onSubmit={save}>
-          <input
-            style={styles.input}
-            aria-label="Новое имя ученика"
-            placeholder="Новое имя ученика"
-            maxLength={100}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-          />
-          <button style={styles.save} disabled={busy || !name.trim()}>
-            {busy ? "Сохраняем…" : "Сохранить"}
-          </button>{" "}
-          <button
-            type="button"
-            style={styles.back}
-            disabled={busy}
-            onClick={() => {
-              setOpen(false);
-              setMessage("");
-            }}
-          >
-            Отмена
-          </button>
-        </form>
-      ) : (
-        <button
-          type="button"
-          style={styles.back}
-          onClick={() => {
-            setName(student.full_name ?? "");
-            setMessage("");
-            setOpen(true);
-          }}
-        >
-          Изменить имя
-        </button>
-      )}
+    <form onSubmit={save}>
+      <input
+        style={styles.input}
+        aria-label="Новое имя ученика"
+        placeholder="Новое имя ученика"
+        maxLength={100}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        required
+      />
+      <button style={styles.save} disabled={busy || !name.trim()}>
+        {busy ? "Сохраняем…" : "Сохранить"}
+      </button>{" "}
+      <button
+        type="button"
+        style={styles.back}
+        disabled={busy}
+        onClick={onClose}
+      >
+        Отмена
+      </button>
       {message && <p role="status">{message}</p>}
-    </div>
+    </form>
   );
 }
 
@@ -121,6 +103,7 @@ export default function TeacherChats({
   const [unread, setUnread] = useState<Record<string, number>>({});
   const [last, setLast] = useState<Record<string, LastMessage>>({});
   const [selected, setSelected] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const requestRef = useRef(0);
@@ -226,30 +209,39 @@ export default function TeacherChats({
       {error && <p role="alert">{error}</p>}
 
       {current ? (
-        <>
-          <button
-            type="button"
-            style={styles.back}
-            onClick={() => {
-              setSelected(null);
-              load();
-            }}
-          >
-            ← Все ученики
-          </button>
-          <h3 style={styles.name}>{studentName(current)}</h3>
-          <RenameStudent
-            key={`rename-${current.id}`}
-            student={current}
-            onSaved={load}
-          />
-          <Chat
-            key={current.id}
-            studentId={current.id}
-            userId={teacherId}
-            visible={active}
-          />
-        </>
+        <Chat
+          key={current.id}
+          studentId={current.id}
+          userId={teacherId}
+          visible={active}
+          title={studentName(current)}
+          peerId={current.id}
+          teacherId={teacherId}
+          onBack={() => {
+            setSelected(null);
+            setRenaming(false);
+            load();
+          }}
+          action={
+            <button
+              type="button"
+              style={styles.headerButton}
+              onClick={() => setRenaming((open) => !open)}
+            >
+              Изменить имя
+            </button>
+          }
+          panel={
+            renaming && (
+              <RenameStudent
+                key={current.id}
+                student={current}
+                onSaved={load}
+                onClose={() => setRenaming(false)}
+              />
+            )
+          }
+        />
       ) : (
         <>
           {loading && <p>Загружаем учеников…</p>}
@@ -265,6 +257,11 @@ export default function TeacherChats({
                   style={styles.student}
                   onClick={() => setSelected(student.id)}
                 >
+                  <Avatar
+                    userId={student.id}
+                    name={student.full_name?.trim() || "?"}
+                    size={44}
+                  />
                   <span style={styles.info}>
                     <strong>{studentName(student)}</strong>
                     <small style={styles.preview}>
@@ -305,8 +302,15 @@ const styles = {
     margin: "0 0 14px",
     fontSize: 20,
   },
-  name: { margin: "12px 0", fontSize: 18, overflowWrap: "anywhere" as const },
-  rename: { marginBottom: 12 },
+  headerButton: {
+    flexShrink: 0,
+    padding: "8px 10px",
+    fontSize: 13,
+    color: "inherit",
+    background: "transparent",
+    border: "1px solid var(--line)",
+    borderRadius: 8,
+  },
   input: {
     display: "block",
     width: "100%",

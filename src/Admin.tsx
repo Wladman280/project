@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import TeacherChats from "./TeacherChats";
+import { AvatarUpload, teacherSitePhoto } from "./Avatar";
 
 type Review = {
   id: number;
@@ -423,6 +424,14 @@ export default function Admin() {
           </button>
 
           {photoMessage && <p>{photoMessage}</p>}
+
+          <h2 style={{ marginTop: 32 }}>Аватар в чате</h2>
+          <p>Пока он не выбран, ученики видят фото с главной страницы.</p>
+          <AvatarUpload
+            userId={user.id}
+            name="Учитель"
+            fallback={teacherSitePhoto()}
+          />
         </div>
 
         <div hidden={tab !== "reviews"}>

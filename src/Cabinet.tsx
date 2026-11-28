@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import Chat from "./Chat";
+import { AvatarUpload } from "./Avatar";
 
 const TABS = [
   { id: "chat", label: "Чат" },
@@ -14,7 +15,7 @@ type Tab = (typeof TABS)[number]["id"];
 
 // Открытая вкладка хранится в адресе и не сбрасывается при обновлении
 const tabFromAddress = (): Tab =>
-  TABS.find((t) => "#" + t.id === window.location.hash)?.id ?? "chat";
+  TABS.find((t) => "#" + t.id === window.location.hash)?.id ?? "tasks";
 
 /** Личный кабинет ученика */
 export default function Cabinet({
@@ -29,6 +30,12 @@ export default function Cabinet({
   const [savedName, setSavedName] = useState("");
   const [tab, setTab] = useState<Tab>(tabFromAddress);
   const [unread, setUnread] = useState(0);
+  // Раздел, в который возвращает кнопка «Назад» из чата
+  const [lastTab, setLastTab] = useState<Tab>(() => {
+    const start = tabFromAddress();
+    return start === "chat" ? "tasks" : start;
+  });
+  const [teacherId, setTeacherId] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [password, setPassword] = useState("");
@@ -70,6 +77,11 @@ export default function Cabinet({
         .single();
       if (profile.error) return fail(profile.error.message);
       if (!active) return;
+
+      // Нужен для аватара учителя. Без него чат тоже работает
+      const teacher = await supabase.rpc("teacher_id");
+      if (!active) return;
+      setTeacherId(typeof teacher.data === "string" ? teacher.data : "");
 
       setName(profile.data.full_name ?? "");
       setSavedName(profile.data.full_name ?? "");
@@ -116,6 +128,7 @@ export default function Cabinet({
 
   const openTab = (next: Tab) => {
     setTab(next);
+    if (next !== "chat") setLastTab(next);
     setMessage("");
     window.history.replaceState(
       null,
@@ -214,12 +227,16 @@ export default function Cabinet({
 
           {/* Разделы только скрываются, поэтому набранный текст не теряется */}
           <div hidden={tab !== "chat"}>
-            <h2 style={styles.heading}>Чат с учителем</h2>
             <Chat
               studentId={user.id}
               userId={user.id}
               visible={tab === "chat"}
               onUnread={setUnread}
+              title="Учитель"
+              peerId={teacherId}
+              teacherId={teacherId}
+              myName={savedName}
+              onBack={() => openTab(lastTab)}
             />
           </div>
 
@@ -236,6 +253,10 @@ export default function Cabinet({
           <div hidden={tab !== "profile"}>
             <h2 style={styles.heading}>Профиль</h2>
             <p>{user.email}</p>
+
+            <h2 style={styles.heading}>Аватар</h2>
+            <p>Его видите вы и преподаватель.</p>
+            <AvatarUpload userId={user.id} name={savedName || "Я"} />
 
             <h2 style={styles.heading}>Смена пароля</h2>
             <form onSubmit={changePassword}>
