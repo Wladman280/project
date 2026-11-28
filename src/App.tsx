@@ -26,7 +26,7 @@ const reviewImage = (path: string | null) => {
   return data.publicUrl;
 };
 
-  function Site() { {
+  function Site() { 
   const [reviewData, setReviewData] = useState<Review[]>([]);
   const [loadingReviews, setLoadingReviews] = useState(true);
   const [active, setActive] = useState("Главная");
