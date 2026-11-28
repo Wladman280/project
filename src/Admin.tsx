@@ -165,15 +165,27 @@ export default function Admin() {
   };
 
   const saveTeacherPhoto = async () => {
-    if (!teacherPhoto) {
-      setMessage("Сначала выбери новую фотографию.");
+  if (!teacherPhoto) {
+    setMessage("Сначала выбери фотографию.");
+    return;
+  }
+
+  setBusy(true);
+  setMessage("Проверяем авторизацию...");
+
+  try {
+    const { data: sessionData, error: sessionError } =
+      await supabase.auth.getSession();
+
+    if (sessionError || !sessionData.session) {
+      setMessage("Нет активной авторизации. Выйди и войди снова.");
+      setBusy(false);
       return;
     }
 
-    setBusy(true);
-    setMessage("");
+    setMessage("Загружаем фотографию...");
 
-    const { error } = await supabase.storage
+    const { data, error } = await supabase.storage
       .from("site-media")
       .upload(TEACHER_PHOTO_PATH, teacherPhoto, {
         upsert: true,
@@ -181,16 +193,21 @@ export default function Admin() {
       });
 
     if (error) {
-      setMessage("Ошибка загрузки фото преподавателя: " + error.message);
+      setMessage("Ошибка Storage: " + error.message);
+      console.error("Teacher photo upload error:", error);
     } else {
-      setMessage("Фото преподавателя успешно обновлено!");
+      setMessage("Фото успешно загружено!");
       setTeacherPhoto(null);
       setTeacherPreview("");
       loadTeacherPhoto();
     }
-
+  } catch (err: any) {
+    setMessage("Ошибка: " + (err?.message || String(err)));
+    console.error(err);
+  } finally {
     setBusy(false);
-  };
+  }
+};
 
   const togglePublished = async (review: Review) => {
     const { error } = await supabase
