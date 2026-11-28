@@ -1,1 +1,6 @@
 
+User-agent: *
+Allow: /
+
+Sitemap: https://wladman280.github.io/project/sitemap.xml
+
