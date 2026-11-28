@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { supabase } from "./supabase";
 import Chat from "./Chat";
 
@@ -13,6 +19,91 @@ type LastMessage = {
 
 const studentName = (s: Student) =>
   s.full_name?.trim() || `Без имени (${s.id.slice(0, 4)})`;
+
+/** Кнопка и форма для смены имени ученика */
+function RenameStudent({
+  student,
+  onSaved,
+}: {
+  student: Student;
+  onSaved: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    const value = name.trim();
+    if (!value) return;
+
+    setBusy(true);
+    setMessage("");
+
+    // select().single() даст ошибку, если база не изменила ни одной строки
+    const { error } = await supabase
+      .from("student_profiles")
+      .update({ full_name: value })
+      .eq("id", student.id)
+      .select()
+      .single();
+
+    if (error) {
+      setMessage("Имя не изменено: " + error.message);
+    } else {
+      setOpen(false);
+      setMessage("Имя изменено.");
+      onSaved();
+    }
+    setBusy(false);
+  };
+
+  return (
+    <div style={styles.rename}>
+      {open ? (
+        <form onSubmit={save}>
+          <input
+            style={styles.input}
+            aria-label="Новое имя ученика"
+            placeholder="Новое имя ученика"
+            maxLength={100}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+          />
+          <button style={styles.save} disabled={busy || !name.trim()}>
+            {busy ? "Сохраняем…" : "Сохранить"}
+          </button>{" "}
+          <button
+            type="button"
+            style={styles.back}
+            disabled={busy}
+            onClick={() => {
+              setOpen(false);
+              setMessage("");
+            }}
+          >
+            Отмена
+          </button>
+        </form>
+      ) : (
+        <button
+          type="button"
+          style={styles.back}
+          onClick={() => {
+            setName(student.full_name ?? "");
+            setMessage("");
+            setOpen(true);
+          }}
+        >
+          Изменить имя
+        </button>
+      )}
+      {message && <p role="status">{message}</p>}
+    </div>
+  );
+}
 
 /** Учительская панель: список учеников, новые сообщения и диалоги */
 export default function TeacherChats({
@@ -147,6 +238,11 @@ export default function TeacherChats({
             ← Все ученики
           </button>
           <h3 style={styles.name}>{studentName(current)}</h3>
+          <RenameStudent
+            key={`rename-${current.id}`}
+            student={current}
+            onSaved={load}
+          />
           <Chat
             key={current.id}
             studentId={current.id}
@@ -210,6 +306,27 @@ const styles = {
     fontSize: 20,
   },
   name: { margin: "12px 0", fontSize: 18, overflowWrap: "anywhere" as const },
+  rename: { marginBottom: 12 },
+  input: {
+    display: "block",
+    width: "100%",
+    boxSizing: "border-box" as const,
+    padding: 12,
+    // 16px, чтобы iPhone не увеличивал страницу при вводе
+    fontSize: 16,
+    color: "inherit",
+    background: "var(--bg)",
+    border: "1px solid var(--line)",
+    borderRadius: 8,
+  },
+  save: {
+    marginTop: 10,
+    padding: "10px 14px",
+    color: "#111720",
+    background: "var(--gold)",
+    border: 0,
+    borderRadius: 8,
+  },
   list: {
     display: "flex",
     flexDirection: "column" as const,
