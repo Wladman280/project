@@ -307,10 +307,11 @@ export default function Admin() {
     type="file"
     accept="image/*"
     onChange={(e) => {
-      const file = e.target.files?.[0] ?? null;
-      setTeacherPhoto(file);
-      setTeacherPreview(file ? URL.createObjectURL(file) : "");
-    }}
+  const file = e.target.files?.[0] ?? null;
+  setTeacherCropFile(file);
+  setTeacherPhoto(null);
+  setTeacherPreview("");
+}}
   />
 </label>
 
