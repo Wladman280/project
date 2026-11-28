@@ -157,7 +157,7 @@ function App() {
           <div className="hero-visual">
             <div className="hero-photo">
               <img
-                src={asset("legacy-img/Mari.JPG")}
+                src="https://omkwugadkrgeojxppcwl.supabase.co/storage/v1/object/public/site-media/teacher/profile.jpg"
                 alt="Преподаватель немецкого языка"
               />
             </div>
