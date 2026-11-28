@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "./supabase";
-
+import Admin from "./Admin";
 type Review = {
   id: number;
   name: string;
