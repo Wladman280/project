@@ -70,10 +70,19 @@ export default function Cabinet({
 
   const saveName = async (e: FormEvent) => {
     e.preventDefault();
-    setBusy(true);
-    setMessage("");
 
     const value = name.trim();
+    if (
+      !value ||
+      !window.confirm(
+        `Сохранить имя «${value}»? Потом изменить его будет нельзя.`
+      )
+    ) {
+      return;
+    }
+
+    setBusy(true);
+    setMessage("");
     const { error } = await supabase
       .from("student_profiles")
       .update({ full_name: value })
@@ -152,24 +161,31 @@ export default function Cabinet({
             </>
           )}
 
-          <h2 style={styles.heading}>Профиль</h2>
-          <form onSubmit={saveName}>
-            <input
-              style={styles.input}
-              placeholder="Ваше имя"
-              aria-label="Ваше имя"
-              maxLength={100}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
-            <button
-              className="button-outline"
-              disabled={busy || !name.trim() || name.trim() === savedName}
-            >
-              {busy ? "Сохраняем…" : "Сохранить имя"}
-            </button>
-          </form>
+          {/* Имя задаётся один раз, после этого форма не нужна */}
+          {!savedName.trim() && (
+            <>
+              <h2 style={styles.heading}>Ваше имя</h2>
+              <p>Укажите имя внимательно: изменить его потом нельзя.</p>
+              <form onSubmit={saveName}>
+                <input
+                  style={styles.input}
+                  placeholder="Ваше имя"
+                  aria-label="Ваше имя"
+                  autoComplete="name"
+                  maxLength={100}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                />
+                <button
+                  className="button-outline"
+                  disabled={busy || !name.trim()}
+                >
+                  {busy ? "Сохраняем…" : "Сохранить имя"}
+                </button>
+              </form>
+            </>
+          )}
 
           <h2 style={styles.heading}>Смена пароля</h2>
           <form onSubmit={changePassword}>
