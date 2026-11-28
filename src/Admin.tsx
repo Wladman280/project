@@ -12,6 +12,8 @@ type Review = {
   sort_order: number;
 };
 
+const TEACHER_PHOTO_PATH = "teacher/profile.jpg";
+
 export default function Admin() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -26,6 +28,10 @@ export default function Admin() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const [teacherPhoto, setTeacherPhoto] = useState<File | null>(null);
+  const [teacherPreview, setTeacherPreview] = useState("");
+  const [teacherCurrentUrl, setTeacherCurrentUrl] = useState("");
+
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       setUser(data.session?.user ?? null);
@@ -37,6 +43,12 @@ export default function Admin() {
 
     return () => listener.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (teacherPreview) {
+      return () => URL.revokeObjectURL(teacherPreview);
+    }
+  }, [teacherPreview]);
 
   const loadReviews = async () => {
     const { data, error } = await supabase
@@ -51,8 +63,19 @@ export default function Admin() {
     }
   };
 
+  const loadTeacherPhoto = () => {
+    const { data } = supabase.storage
+      .from("site-media")
+      .getPublicUrl(TEACHER_PHOTO_PATH);
+
+    setTeacherCurrentUrl(data.publicUrl + "?t=" + Date.now());
+  };
+
   useEffect(() => {
-    if (user) loadReviews();
+    if (user) {
+      loadReviews();
+      loadTeacherPhoto();
+    }
   }, [user]);
 
   const login = async (e: React.FormEvent) => {
@@ -141,6 +164,34 @@ export default function Admin() {
     setBusy(false);
   };
 
+  const saveTeacherPhoto = async () => {
+    if (!teacherPhoto) {
+      setMessage("Сначала выбери новую фотографию.");
+      return;
+    }
+
+    setBusy(true);
+    setMessage("");
+
+    const { error } = await supabase.storage
+      .from("site-media")
+      .upload(TEACHER_PHOTO_PATH, teacherPhoto, {
+        upsert: true,
+        contentType: teacherPhoto.type,
+      });
+
+    if (error) {
+      setMessage("Ошибка загрузки фото преподавателя: " + error.message);
+    } else {
+      setMessage("Фото преподавателя успешно обновлено!");
+      setTeacherPhoto(null);
+      setTeacherPreview("");
+      loadTeacherPhoto();
+    }
+
+    setBusy(false);
+  };
+
   const togglePublished = async (review: Review) => {
     const { error } = await supabase
       .from("reviews")
@@ -208,6 +259,42 @@ export default function Admin() {
           Выйти
         </button>
 
+        <hr />
+
+        <h2>Фото преподавателя</h2>
+
+        {teacherCurrentUrl && (
+          <img
+            src={teacherPreview || teacherCurrentUrl}
+            alt="Фото преподавателя"
+            style={styles.teacherPhoto}
+          />
+        )}
+
+        <label>
+          Выбрать новую фотографию
+          <input
+            style={styles.input}
+            type="file"
+            accept="image/*"
+            onChange={(e) => {
+              const file = e.target.files?.[0] ?? null;
+              setTeacherPhoto(file);
+              setTeacherPreview(file ? URL.createObjectURL(file) : "");
+            }}
+          />
+        </label>
+
+        <button
+          style={styles.button}
+          onClick={saveTeacherPhoto}
+          disabled={busy || !teacherPhoto}
+        >
+          {busy ? "Загружаем..." : "Сохранить фото преподавателя"}
+        </button>
+
+        <hr />
+
         <h2>{editingId ? "Редактировать отзыв" : "Добавить отзыв"}</h2>
 
         <form onSubmit={saveReview}>
@@ -231,9 +318,7 @@ export default function Admin() {
             onChange={(e) => setReviewText(e.target.value)}
             required
           />
-          {currentPhoto && (
-            <p>Текущее фото: {currentPhoto}</p>
-          )}
+          {currentPhoto && <p>Текущее фото: {currentPhoto}</p>}
           <label>
             Фото ученика
             <input
@@ -247,11 +332,7 @@ export default function Admin() {
             {busy ? "Сохраняем..." : "Сохранить отзыв"}
           </button>
           {editingId && (
-            <button
-              type="button"
-              style={styles.secondary}
-              onClick={resetForm}
-            >
+            <button type="button" style={styles.secondary} onClick={resetForm}>
               Отмена
             </button>
           )}
@@ -274,10 +355,7 @@ export default function Admin() {
             >
               {review.published ? "Скрыть" : "Опубликовать"}
             </button>
-            <button
-              style={styles.danger}
-              onClick={() => deleteReview(review)}
-            >
+            <button style={styles.danger} onClick={() => deleteReview(review)}>
               Удалить
             </button>
           </article>
@@ -342,5 +420,14 @@ const styles: Record<string, React.CSSProperties> = {
     border: "1px solid #ddd",
     borderRadius: 10,
   },
+  teacherPhoto: {
+    display: "block",
+    width: 180,
+    height: 180,
+    objectFit: "cover",
+    borderRadius: "50%",
+    margin: "16px auto",
+  },
 };
+
 
