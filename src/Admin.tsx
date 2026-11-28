@@ -280,6 +280,17 @@ export default function Admin() {
         <hr />
 
         <h2>Фото преподавателя</h2>
+        {teacherCropFile && (
+  <PhotoCropper
+    file={teacherCropFile}
+    onCancel={() => setTeacherCropFile(null)}
+    onSave={(cropped) => {
+      setTeacherPhoto(cropped);
+      setTeacherPreview(URL.createObjectURL(cropped));
+      setTeacherCropFile(null);
+    }}
+  />
+)}
 
         {teacherCurrentUrl && (
           <img
