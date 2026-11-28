@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
+import Cabinet from "./Cabinet";
 
 export default function Auth() {
   const [mode, setMode] = useState<"login" | "signup">("login");
@@ -71,13 +72,7 @@ export default function Auth() {
         <div className="section-label">DEUTSCH · STUDIO</div>
 
         {user ? (
-          <>
-            <h1>Вы вошли</h1>
-            <p>{user.email}</p>
-            <button className="button-gold" onClick={logout}>
-              Выйти
-            </button>
-          </>
+          <Cabinet key={user.id} user={user} onLogout={logout} />
         ) : (
           <>
             <h1>{mode === "login" ? "Вход" : "Регистрация"}</h1>
