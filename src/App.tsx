@@ -107,6 +107,9 @@ function Site() {
               {item}
             </button>
           ))}
+          <a className="nav-link" href="?auth=1">
+            Кабинет
+          </a>
           <button className="nav-cta" onClick={() => scrollTo("contact")}>
             Записаться <span>↗</span>
           </button>

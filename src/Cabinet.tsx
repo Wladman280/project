@@ -17,6 +17,10 @@ export default function Cabinet({
   const [chatOpen, setChatOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [password, setPassword] = useState("");
+  const [passwordRepeat, setPasswordRepeat] = useState("");
+  const [passwordMessage, setPasswordMessage] = useState("");
+  const [passwordBusy, setPasswordBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -87,6 +91,32 @@ export default function Cabinet({
     setBusy(false);
   };
 
+  const changePassword = async (e: FormEvent) => {
+    e.preventDefault();
+    setPasswordMessage("");
+
+    if (password !== passwordRepeat) {
+      setPasswordMessage("Пароли не совпадают.");
+      return;
+    }
+
+    setPasswordBusy(true);
+    const { error } = await supabase.auth.updateUser({ password });
+
+    if (error) {
+      setPasswordMessage(
+        "Пароль не изменён: " +
+          error.message +
+          ". Если ошибка повторяется, выйдите, войдите снова и попробуйте ещё раз."
+      );
+    } else {
+      setPassword("");
+      setPasswordRepeat("");
+      setPasswordMessage("Пароль изменён. В следующий раз входите с новым.");
+    }
+    setPasswordBusy(false);
+  };
+
   return (
     <>
       {status === "loading" && <p>Открываем кабинет…</p>}
@@ -140,6 +170,38 @@ export default function Cabinet({
               {busy ? "Сохраняем…" : "Сохранить имя"}
             </button>
           </form>
+
+          <h2 style={styles.heading}>Смена пароля</h2>
+          <form onSubmit={changePassword}>
+            <input
+              style={styles.input}
+              type="password"
+              placeholder="Новый пароль (не короче 8 знаков)"
+              aria-label="Новый пароль"
+              autoComplete="new-password"
+              minLength={8}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+            <input
+              style={styles.input}
+              type="password"
+              placeholder="Повторите новый пароль"
+              aria-label="Повторите новый пароль"
+              autoComplete="new-password"
+              value={passwordRepeat}
+              onChange={(e) => setPasswordRepeat(e.target.value)}
+              required
+            />
+            <button
+              className="button-outline"
+              disabled={passwordBusy || !password || !passwordRepeat}
+            >
+              {passwordBusy ? "Меняем…" : "Изменить пароль"}
+            </button>
+          </form>
+          {passwordMessage && <p role="status">{passwordMessage}</p>}
 
           <h2 style={styles.heading}>Расписание и материалы</h2>
           <p>Скоро появятся здесь.</p>

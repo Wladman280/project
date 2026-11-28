@@ -3,6 +3,9 @@ import type { User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import Cabinet from "./Cabinet";
 
+// Замените на true, когда будет настроена отправка писем
+const SIGNUP_OPEN: boolean = false;
+
 export default function Auth() {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [fullName, setFullName] = useState("");
@@ -119,11 +122,22 @@ export default function Auth() {
                     : "Зарегистрироваться"}
               </button>
             </form>
-            <button className="button-quiet" onClick={switchMode} disabled={busy}>
-              {mode === "login"
-                ? "Нет аккаунта? Зарегистрироваться"
-                : "Уже есть аккаунт? Войти"}
-            </button>
+            {SIGNUP_OPEN ? (
+              <button
+                className="button-quiet"
+                onClick={switchMode}
+                disabled={busy}
+              >
+                {mode === "login"
+                  ? "Нет аккаунта? Зарегистрироваться"
+                  : "Уже есть аккаунт? Войти"}
+              </button>
+            ) : (
+              <p>
+                Логин и пароль выдаёт преподаватель. Если забыли пароль,
+                обратитесь к нему.
+              </p>
+            )}
           </>
         )}
 

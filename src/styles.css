@@ -36,3 +36,14 @@
   .floating-note b { display: block; font-size: 12px; line-height: 1.35; margin-top: 3px; }
   .photo-caption { left: calc(11% + 14px); bottom: 28px; }
 }
+
+/* Узкий планшет: пункты меню и ссылка «Кабинет» помещаются в одну строку */
+@media (min-width: 651px) and (max-width: 800px) {
+  .header { padding: 0 14px; }
+  .brand { font-size: 12px; }
+  .brand small { display: none; }
+  .nav { gap: 11px; }
+  .nav-link { font-size: 10.5px; white-space: nowrap; }
+  .nav-cta { padding: 10px; font-size: 11px; white-space: nowrap; }
+  .nav-cta span { margin-left: 6px; }
+}
