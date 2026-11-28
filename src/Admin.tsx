@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
+import TeacherChats from "./TeacherChats";
 
 type Review = {
   id: number;
@@ -324,6 +325,8 @@ export default function Admin() {
         <button style={styles.secondary} onClick={logout}>
           Выйти
         </button>
+
+        <TeacherChats key={user.id} teacherId={user.id} />
 
         <hr />
 

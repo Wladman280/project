@@ -1,0 +1,241 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { supabase } from "./supabase";
+import Chat from "./Chat";
+
+type Student = { id: string; full_name: string | null };
+
+type LastMessage = {
+  student_id: string;
+  sender_id: string;
+  body: string;
+  created_at: string;
+};
+
+const studentName = (s: Student) =>
+  s.full_name?.trim() || `Без имени (${s.id.slice(0, 4)})`;
+
+/** Учительская панель: список учеников, новые сообщения и диалоги */
+export default function TeacherChats({ teacherId }: { teacherId: string }) {
+  const [students, setStudents] = useState<Student[]>([]);
+  const [unread, setUnread] = useState<Record<string, number>>({});
+  const [last, setLast] = useState<Record<string, LastMessage>>({});
+  const [selected, setSelected] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const requestRef = useRef(0);
+
+  const load = useCallback(async () => {
+    const request = ++requestRef.current;
+
+    const [profiles, fresh, recent] = await Promise.all([
+      supabase
+        .from("student_profiles")
+        .select("id, full_name")
+        .neq("id", teacherId),
+      supabase
+        .from("messages")
+        .select("student_id")
+        .is("read_at", null)
+        .neq("sender_id", teacherId),
+      supabase
+        .from("messages")
+        .select("student_id, sender_id, body, created_at")
+        .order("id", { ascending: false })
+        .limit(500),
+    ]);
+
+    // Пока ждали ответ, мог начаться более новый запрос
+    if (request !== requestRef.current) return;
+
+    const failed = profiles.error ?? fresh.error ?? recent.error;
+    if (failed) {
+      setError("Не удалось загрузить сообщения: " + failed.message);
+    } else {
+      const counts: Record<string, number> = {};
+      for (const m of (fresh.data ?? []) as { student_id: string }[]) {
+        counts[m.student_id] = (counts[m.student_id] ?? 0) + 1;
+      }
+
+      const latest: Record<string, LastMessage> = {};
+      for (const m of (recent.data ?? []) as LastMessage[]) {
+        latest[m.student_id] ??= m;
+      }
+
+      setError("");
+      setStudents((profiles.data ?? []) as Student[]);
+      setUnread(counts);
+      setLast(latest);
+    }
+    setLoading(false);
+  }, [teacherId]);
+
+  useEffect(() => {
+    load();
+
+    // Список обновляется при новых и прочитанных сообщениях
+    const channel = supabase
+      .channel(`teacher:${Math.random()}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "messages" },
+        () => {
+          load();
+        }
+      )
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") load();
+      });
+
+    const onVisible = () => {
+      if (!document.hidden) load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
+    return () => {
+      requestRef.current++;
+      document.removeEventListener("visibilitychange", onVisible);
+      supabase.removeChannel(channel);
+    };
+  }, [load]);
+
+  // Сначала диалоги с новыми сообщениями, затем самые свежие
+  const sorted = [...students].sort(
+    (a, b) =>
+      Number(Boolean(unread[b.id])) - Number(Boolean(unread[a.id])) ||
+      (last[b.id]?.created_at ?? "").localeCompare(
+        last[a.id]?.created_at ?? ""
+      ) ||
+      studentName(a).localeCompare(studentName(b), "ru")
+  );
+
+  const total = Object.values(unread).reduce((sum, n) => sum + n, 0);
+  const current = students.find((s) => s.id === selected);
+
+  return (
+    <section style={styles.box}>
+      <h2 style={styles.title}>
+        Сообщения учеников
+        {total > 0 && <span style={styles.badge}>{total}</span>}
+      </h2>
+
+      {error && <p role="alert">{error}</p>}
+
+      {current ? (
+        <>
+          <button
+            type="button"
+            style={styles.back}
+            onClick={() => {
+              setSelected(null);
+              load();
+            }}
+          >
+            ← Все ученики
+          </button>
+          <h3 style={styles.name}>{studentName(current)}</h3>
+          <Chat key={current.id} studentId={current.id} userId={teacherId} />
+        </>
+      ) : (
+        <>
+          {loading && <p>Загружаем учеников…</p>}
+          {!loading && !error && !students.length && <p>Учеников пока нет.</p>}
+
+          <div style={styles.list}>
+            {sorted.map((student) => {
+              const message = last[student.id];
+              return (
+                <button
+                  type="button"
+                  key={student.id}
+                  style={styles.student}
+                  onClick={() => setSelected(student.id)}
+                >
+                  <span style={styles.info}>
+                    <strong>{studentName(student)}</strong>
+                    <small style={styles.preview}>
+                      {message
+                        ? (message.sender_id === teacherId ? "Вы: " : "") +
+                          message.body
+                        : "Сообщений пока нет"}
+                    </small>
+                  </span>
+                  {unread[student.id] > 0 && (
+                    <span style={styles.badge}>{unread[student.id]}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <button type="button" style={styles.back} onClick={() => load()}>
+            Обновить список
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
+
+const styles = {
+  box: {
+    margin: "16px 0",
+    padding: 16,
+    borderRadius: 12,
+    background: "var(--panel)",
+    color: "#f3f1ec",
+  },
+  title: {
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    margin: "0 0 14px",
+    fontSize: 20,
+  },
+  name: { margin: "12px 0", fontSize: 18, overflowWrap: "anywhere" as const },
+  list: {
+    display: "flex",
+    flexDirection: "column" as const,
+    gap: 8,
+    maxHeight: 380,
+    overflowY: "auto" as const,
+  },
+  student: {
+    display: "flex",
+    alignItems: "center",
+    gap: 12,
+    flexShrink: 0,
+    width: "100%",
+    padding: 12,
+    textAlign: "left" as const,
+    color: "inherit",
+    background: "var(--bg)",
+    border: "1px solid var(--line)",
+    borderRadius: 8,
+  },
+  info: { flex: 1, minWidth: 0 },
+  preview: {
+    display: "block",
+    marginTop: 4,
+    color: "var(--muted)",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap" as const,
+  },
+  badge: {
+    minWidth: 24,
+    padding: "2px 7px",
+    borderRadius: 12,
+    fontSize: 13,
+    textAlign: "center" as const,
+    background: "var(--gold)",
+    color: "#111720",
+  },
+  back: {
+    marginTop: 10,
+    padding: "10px 14px",
+    color: "inherit",
+    background: "transparent",
+    border: "1px solid var(--line)",
+    borderRadius: 8,
+  },
+};
