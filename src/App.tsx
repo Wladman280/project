@@ -26,7 +26,7 @@ const reviewImage = (path: string | null) => {
   return data.publicUrl;
 };
 
-function App() {
+  function Site() { {
   const [reviewData, setReviewData] = useState<Review[]>([]);
   const [loadingReviews, setLoadingReviews] = useState(true);
   const [active, setActive] = useState("Главная");
@@ -457,6 +457,14 @@ function App() {
       )}
     </div>
   );
+}
+
+function App() {
+  if (window.location.search.includes("admin=1")) {
+    return <Admin />;
+  }
+
+  return <Site />;
 }
 
 export default App;
