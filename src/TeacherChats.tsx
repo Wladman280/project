@@ -15,7 +15,17 @@ const studentName = (s: Student) =>
   s.full_name?.trim() || `Без имени (${s.id.slice(0, 4)})`;
 
 /** Учительская панель: список учеников, новые сообщения и диалоги */
-export default function TeacherChats({ teacherId }: { teacherId: string }) {
+export default function TeacherChats({
+  teacherId,
+  active,
+  onUnread,
+}: {
+  teacherId: string;
+  /** Открыта ли вкладка «Сообщения» */
+  active: boolean;
+  /** Сообщает панели число новых сообщений */
+  onUnread: (count: number) => void;
+}) {
   const [students, setStudents] = useState<Student[]>([]);
   const [unread, setUnread] = useState<Record<string, number>>({});
   const [last, setLast] = useState<Record<string, LastMessage>>({});
@@ -111,6 +121,10 @@ export default function TeacherChats({ teacherId }: { teacherId: string }) {
   const total = Object.values(unread).reduce((sum, n) => sum + n, 0);
   const current = students.find((s) => s.id === selected);
 
+  useEffect(() => {
+    onUnread(total);
+  }, [total, onUnread]);
+
   return (
     <section style={styles.box}>
       <h2 style={styles.title}>
@@ -133,7 +147,12 @@ export default function TeacherChats({ teacherId }: { teacherId: string }) {
             ← Все ученики
           </button>
           <h3 style={styles.name}>{studentName(current)}</h3>
-          <Chat key={current.id} studentId={current.id} userId={teacherId} />
+          <Chat
+            key={current.id}
+            studentId={current.id}
+            userId={teacherId}
+            visible={active}
+          />
         </>
       ) : (
         <>
@@ -178,7 +197,6 @@ export default function TeacherChats({ teacherId }: { teacherId: string }) {
 
 const styles = {
   box: {
-    margin: "16px 0",
     padding: 16,
     borderRadius: 12,
     background: "var(--panel)",

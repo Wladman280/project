@@ -20,9 +20,12 @@ const merge = (a: Message[], b: Message[]) =>
 export default function Chat({
   studentId,
   userId,
+  visible = true,
 }: {
   studentId: string;
   userId: string;
+  /** false, когда чат скрыт на другой вкладке */
+  visible?: boolean;
 }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState("");
@@ -94,14 +97,15 @@ export default function Chat({
   useEffect(() => {
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
-  }, [messages.length]);
+  }, [messages.length, visible]);
 
   // Отмечаем входящие сообщения прочитанными
   useEffect(() => {
     const ids = messages
       .filter((m) => m.sender_id !== userId && !m.read_at)
       .map((m) => m.id);
-    if (!ids.length || document.hidden) return;
+    // Скрытый чат не считается прочитанным
+    if (!ids.length || !visible || document.hidden) return;
 
     const readAt = new Date().toISOString();
     supabase
@@ -114,7 +118,7 @@ export default function Chat({
           old.map((m) => (ids.includes(m.id) ? { ...m, read_at: readAt } : m))
         );
       });
-  }, [messages, userId]);
+  }, [messages, userId, visible]);
 
   const send = async (e: FormEvent) => {
     e.preventDefault();

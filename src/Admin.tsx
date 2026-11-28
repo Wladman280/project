@@ -15,6 +15,18 @@ type Review = {
 
 const TEACHER_PHOTO_PATH = "teacher/profile.jpg";
 
+const TABS = [
+  { id: "chats", label: "Сообщения" },
+  { id: "reviews", label: "Отзывы" },
+  { id: "photo", label: "Фото" },
+] as const;
+
+type Tab = (typeof TABS)[number]["id"];
+
+// Открытая вкладка хранится в адресе и не сбрасывается при обновлении
+const tabFromAddress = (): Tab =>
+  TABS.find((t) => "#" + t.id === window.location.hash)?.id ?? "chats";
+
 export default function Admin() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -33,6 +45,9 @@ export default function Admin() {
   const [photo, setPhoto] = useState<File | null>(null);
   const [currentPhoto, setCurrentPhoto] = useState("");
   const [message, setMessage] = useState("");
+  const [photoMessage, setPhotoMessage] = useState("");
+  const [tab, setTab] = useState<Tab>(tabFromAddress);
+  const [unread, setUnread] = useState(0);
   const [busy, setBusy] = useState(false);
 
   const [teacherPhoto, setTeacherPhoto] = useState<File | null>(null);
@@ -126,6 +141,15 @@ export default function Admin() {
     setUser(null);
   };
 
+  const openTab = (next: Tab) => {
+    setTab(next);
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + window.location.search + "#" + next
+    );
+  };
+
   const resetForm = () => {
     setEditingId(null);
     setName("");
@@ -193,24 +217,24 @@ export default function Admin() {
 
   const saveTeacherPhoto = async () => {
   if (!teacherPhoto) {
-    setMessage("Сначала выбери фотографию.");
+    setPhotoMessage("Сначала выбери фотографию.");
     return;
   }
 
   setBusy(true);
-  setMessage("Проверяем авторизацию...");
+  setPhotoMessage("Проверяем авторизацию...");
 
   try {
     const { data: sessionData, error: sessionError } =
       await supabase.auth.getSession();
 
     if (sessionError || !sessionData.session) {
-      setMessage("Нет активной авторизации. Выйди и войди снова.");
+      setPhotoMessage("Нет активной авторизации. Выйди и войди снова.");
       setBusy(false);
       return;
     }
 
-    setMessage("Загружаем фотографию...");
+    setPhotoMessage("Загружаем фотографию...");
 
     const { data, error } = await supabase.storage
       .from("site-media")
@@ -220,16 +244,16 @@ export default function Admin() {
       });
 
     if (error) {
-      setMessage("Ошибка Storage: " + error.message);
+      setPhotoMessage("Ошибка Storage: " + error.message);
       console.error("Teacher photo upload error:", error);
     } else {
-      setMessage("Фото успешно загружено!");
+      setPhotoMessage("Фото успешно загружено!");
       setTeacherPhoto(null);
       setTeacherPreview("");
       loadTeacherPhoto();
     }
   } catch (err: any) {
-    setMessage("Ошибка: " + (err?.message || String(err)));
+    setPhotoMessage("Ошибка: " + (err?.message || String(err)));
     console.error(err);
   } finally {
     setBusy(false);
@@ -320,18 +344,42 @@ export default function Admin() {
   return (
     <main style={styles.page}>
       <section style={styles.panel}>
-        <h1>Управление отзывами</h1>
+        <h1 style={styles.title}>Панель учителя</h1>
         <p>Администратор: {user.email}</p>
         <button style={styles.secondary} onClick={logout}>
           Выйти
         </button>
 
-        <TeacherChats key={user.id} teacherId={user.id} />
+        <nav style={styles.tabs} aria-label="Разделы панели">
+          {TABS.map((item) => (
+            <button
+              type="button"
+              key={item.id}
+              style={tab === item.id ? styles.tabActive : styles.tab}
+              aria-current={tab === item.id ? "page" : undefined}
+              onClick={() => openTab(item.id)}
+            >
+              {item.label}
+              {item.id === "chats" && unread > 0 && (
+                <span style={styles.badge}>{unread}</span>
+              )}
+            </button>
+          ))}
+        </nav>
 
-        <hr />
+        {/* Разделы только скрываются, поэтому набранный текст не теряется */}
+        <div hidden={tab !== "chats"}>
+          <TeacherChats
+            key={user.id}
+            teacherId={user.id}
+            active={tab === "chats"}
+            onUnread={setUnread}
+          />
+        </div>
 
-        <h2>Фото преподавателя</h2>
-        {teacherCropFile && (
+        <div hidden={tab !== "photo"}>
+          <h2>Фото преподавателя</h2>
+          {teacherCropFile && (
   <PhotoCropper
     file={teacherCropFile}
     onCancel={() => setTeacherCropFile(null)}
@@ -343,15 +391,15 @@ export default function Admin() {
   />
 )}
 
-        {teacherCurrentUrl && (
-          <img
-            src={teacherPreview || teacherCurrentUrl}
-            alt="Фото преподавателя"
-            style={styles.teacherPhoto}
-          />
-        )}
+          {teacherCurrentUrl && (
+            <img
+              src={teacherPreview || teacherCurrentUrl}
+              alt="Фото преподавателя"
+              style={styles.teacherPhoto}
+            />
+          )}
 
-        <label>
+          <label>
   Выбрать новую фотографию
   <input
     style={styles.input}
@@ -366,81 +414,84 @@ export default function Admin() {
   />
 </label>
 
-        <button
-          style={styles.button}
-          onClick={saveTeacherPhoto}
-          disabled={busy || !teacherPhoto}
-        >
-          {busy ? "Загружаем..." : "Сохранить фото преподавателя"}
-        </button>
+          <button
+            style={styles.button}
+            onClick={saveTeacherPhoto}
+            disabled={busy || !teacherPhoto}
+          >
+            {busy ? "Загружаем..." : "Сохранить фото преподавателя"}
+          </button>
 
-        <hr />
+          {photoMessage && <p>{photoMessage}</p>}
+        </div>
 
-        <h2>{editingId ? "Редактировать отзыв" : "Добавить отзыв"}</h2>
+        <div hidden={tab !== "reviews"}>
+          <h2>{editingId ? "Редактировать отзыв" : "Добавить отзыв"}</h2>
 
-        <form onSubmit={saveReview}>
-          <input
-            style={styles.input}
-            placeholder="Имя ученика"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-          />
-          <input
-            style={styles.input}
-            placeholder="Категория"
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-          />
-          <textarea
-            style={{ ...styles.input, minHeight: 140 }}
-            placeholder="Текст отзыва"
-            value={reviewText}
-            onChange={(e) => setReviewText(e.target.value)}
-            required
-          />
-          {currentPhoto && <p>Текущее фото: {currentPhoto}</p>}
-          <label>
-            Фото ученика
+          <form onSubmit={saveReview}>
             <input
               style={styles.input}
-              type="file"
-              accept="image/*"
-              onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+              placeholder="Имя ученика"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
             />
-          </label>
-          <button style={styles.button} disabled={busy}>
-            {busy ? "Сохраняем..." : "Сохранить отзыв"}
-          </button>
-          {editingId && (
-            <button type="button" style={styles.secondary} onClick={resetForm}>
-              Отмена
+            <input
+              style={styles.input}
+              placeholder="Категория"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+            />
+            <textarea
+              style={{ ...styles.input, minHeight: 140 }}
+              placeholder="Текст отзыва"
+              value={reviewText}
+              onChange={(e) => setReviewText(e.target.value)}
+              required
+            />
+            {currentPhoto && <p>Текущее фото: {currentPhoto}</p>}
+            <label>
+              Фото ученика
+              <input
+                style={styles.input}
+                type="file"
+                accept="image/*"
+                onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+              />
+            </label>
+            <button style={styles.button} disabled={busy}>
+              {busy ? "Сохраняем..." : "Сохранить отзыв"}
             </button>
-          )}
-        </form>
+            {editingId && (
+              <button type="button" style={styles.secondary} onClick={resetForm}>
+                Отмена
+              </button>
+            )}
+          </form>
 
-        {message && <p>{message}</p>}
+          {message && <p>{message}</p>}
 
-        <h2>Все отзывы ({reviews.length})</h2>
-        {reviews.map((review) => (
-          <article key={review.id} style={styles.review}>
-            <strong>{review.name}</strong>
-            <p>{review.text.slice(0, 130)}...</p>
-            <p>{review.published ? "Опубликован" : "Скрыт"}</p>
-            <button style={styles.secondary} onClick={() => editReview(review)}>
-              Редактировать
-            </button>
-            <button
-              style={styles.secondary}
-              onClick={() => togglePublished(review)}
-            >
-              {review.published ? "Скрыть" : "Опубликовать"}
-            </button>
-            <button style={styles.danger} onClick={() => deleteReview(review)}>
-              Удалить
-            </button>
-          </article>
-        ))}
+          <h2>Все отзывы ({reviews.length})</h2>
+          {reviews.map((review) => (
+            <article key={review.id} style={styles.review}>
+              <strong>{review.name}</strong>
+              <p>{review.text.slice(0, 130)}...</p>
+              <p>{review.published ? "Опубликован" : "Скрыт"}</p>
+              <button style={styles.secondary} onClick={() => editReview(review)}>
+                Редактировать
+              </button>
+              <button
+                style={styles.secondary}
+                onClick={() => togglePublished(review)}
+              >
+                {review.published ? "Скрыть" : "Опубликовать"}
+              </button>
+              <button style={styles.danger} onClick={() => deleteReview(review)}>
+                Удалить
+              </button>
+            </article>
+          ))}
+        </div>
       </section>
     </main>
   );
@@ -460,6 +511,49 @@ const styles: Record<string, React.CSSProperties> = {
     padding: 24,
     background: "#fff",
     borderRadius: 16,
+  },
+  title: { fontSize: 28, lineHeight: 1.2, letterSpacing: 0 },
+  tabs: {
+    display: "flex",
+    gap: 4,
+    position: "sticky",
+    top: 0,
+    zIndex: 1,
+    margin: "12px 0 16px",
+    padding: "8px 0",
+    background: "#fff",
+  },
+  tab: {
+    position: "relative",
+    flex: 1,
+    padding: "12px 4px",
+    fontSize: 15,
+    color: "#29251f",
+    background: "#eee8de",
+    border: 0,
+    borderRadius: 8,
+  },
+  tabActive: {
+    position: "relative",
+    flex: 1,
+    padding: "12px 4px",
+    fontSize: 15,
+    fontWeight: 700,
+    color: "#fff",
+    background: "#8a672e",
+    border: 0,
+    borderRadius: 8,
+  },
+  badge: {
+    position: "absolute",
+    top: -7,
+    right: -2,
+    minWidth: 20,
+    padding: "1px 6px",
+    borderRadius: 10,
+    fontSize: 12,
+    background: "#8b2020",
+    color: "#fff",
   },
   input: {
     display: "block",
