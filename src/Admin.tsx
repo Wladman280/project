@@ -18,6 +18,12 @@ export default function Admin() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [user, setUser] = useState<any>(null);
+  // Результат проверки прав для конкретного пользователя
+  const [access, setAccess] = useState<{
+    userId: string;
+    isTeacher: boolean;
+    error: string;
+  } | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [name, setName] = useState("");
@@ -72,12 +78,31 @@ export default function Admin() {
     setTeacherCurrentUrl(data.publicUrl + "?t=" + Date.now());
   };
 
+  const userId: string | undefined = user?.id;
+  const checked = access !== null && access.userId === userId;
+  const isTeacher = checked && access.isTeacher;
+
   useEffect(() => {
-    if (user) {
+    if (!userId) {
+      setAccess(null);
+      return;
+    }
+
+    supabase.rpc("is_teacher").then(({ data, error }) => {
+      setAccess({
+        userId,
+        isTeacher: data === true,
+        error: error?.message ?? "",
+      });
+    });
+  }, [userId]);
+
+  useEffect(() => {
+    if (isTeacher) {
       loadReviews();
       loadTeacherPhoto();
     }
-  }, [user]);
+  }, [isTeacher]);
 
   const login = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -264,6 +289,29 @@ export default function Admin() {
           {message && <p>{message}</p>}
           <a href="./">Вернуться на сайт</a>
         </form>
+      </main>
+    );
+  }
+
+  if (!isTeacher) {
+    return (
+      <main style={styles.page}>
+        <section style={styles.panel}>
+          <h1>Deutsch · Admin</h1>
+          <p>
+            {!checked
+              ? "Проверяем права…"
+              : access.error
+                ? "Не удалось проверить права: " + access.error
+                : "Эта страница доступна только преподавателю."}
+          </p>
+          <button style={styles.secondary} onClick={logout}>
+            Выйти
+          </button>
+          <p>
+            <a href="./">Вернуться на сайт</a>
+          </p>
+        </section>
       </main>
     );
   }

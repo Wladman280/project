@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "./supabase";
 import Admin from "./Admin";
+import Auth from "./Auth";
 
 type Review = {
   id: number;
@@ -479,6 +480,10 @@ function Site() {
 function App() {
   if (window.location.search.includes("admin=1")) {
     return <Admin />;
+  }
+
+  if (window.location.search.includes("auth=1")) {
+    return <Auth />;
   }
 
   return <Site />;
