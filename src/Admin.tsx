@@ -30,6 +30,7 @@ export default function Admin() {
 
   const [teacherPhoto, setTeacherPhoto] = useState<File | null>(null);
   const [teacherPreview, setTeacherPreview] = useState("");
+  const [teacherCropFile, setTeacherCropFile] = useState<File | null>(null);
   const [teacherCurrentUrl, setTeacherCurrentUrl] = useState("");
 
   useEffect(() => {
@@ -289,18 +290,18 @@ export default function Admin() {
         )}
 
         <label>
-          Выбрать новую фотографию
-          <input
-            style={styles.input}
-            type="file"
-            accept="image/*"
-            onChange={(e) => {
-              const file = e.target.files?.[0] ?? null;
-              setTeacherPhoto(file);
-              setTeacherPreview(file ? URL.createObjectURL(file) : "");
-            }}
-          />
-        </label>
+  Выбрать новую фотографию
+  <input
+    style={styles.input}
+    type="file"
+    accept="image/*"
+    onChange={(e) => {
+      const file = e.target.files?.[0] ?? null;
+      setTeacherPhoto(file);
+      setTeacherPreview(file ? URL.createObjectURL(file) : "");
+    }}
+  />
+</label>
 
         <button
           style={styles.button}
@@ -446,5 +447,183 @@ const styles: Record<string, React.CSSProperties> = {
     margin: "16px auto",
   },
 };
+function PhotoCropper({
+  file,
+  onCancel,
+  onSave,
+}: {
+  file: File;
+  onCancel: () => void;
+  onSave: (cropped: File) => void;
+}) {
+  const [imageUrl, setImageUrl] = useState("");
+  const [zoom, setZoom] = useState(1);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [imageSize, setImageSize] = useState({ width: 0, height: 0 });
+  const [dragStart, setDragStart] = useState<{
+    x: number;
+    y: number;
+    ox: number;
+    oy: number;
+  } | null>(null);
+
+  const frameSize = 280;
+
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    setImageUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  const baseScale =
+    imageSize.width && imageSize.height
+      ? Math.max(
+          frameSize / imageSize.width,
+          frameSize / imageSize.height
+        )
+      : 1;
+
+  const displayWidth = imageSize.width * baseScale;
+  const displayHeight = imageSize.height * baseScale;
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragStart) return;
+
+    const maxX = Math.max(0, (displayWidth * zoom - frameSize) / 2);
+    const maxY = Math.max(0, (displayHeight * zoom - frameSize) / 2);
+
+    setOffset({
+      x: Math.max(-maxX, Math.min(maxX, dragStart.ox + e.clientX - dragStart.x)),
+      y: Math.max(-maxY, Math.min(maxY, dragStart.oy + e.clientY - dragStart.y)),
+    });
+  };
+
+  const cropPhoto = () => {
+    const img = new Image();
+    img.src = imageUrl;
+
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 800;
+      canvas.height = 800;
+
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const visibleSourceSize = frameSize / (baseScale * zoom);
+      const centerX = img.width / 2 - offset.x / (baseScale * zoom);
+      const centerY = img.height / 2 - offset.y / (baseScale * zoom);
+
+      const sx = Math.max(
+        0,
+        Math.min(img.width - visibleSourceSize, centerX - visibleSourceSize / 2)
+      );
+      const sy = Math.max(
+        0,
+        Math.min(img.height - visibleSourceSize, centerY - visibleSourceSize / 2)
+      );
+
+      ctx.drawImage(
+        img,
+        sx,
+        sy,
+        visibleSourceSize,
+        visibleSourceSize,
+        0,
+        0,
+        800,
+        800
+      );
+
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) return;
+
+          const cropped = new File([blob], "photo.jpg", {
+            type: "image/jpeg",
+          });
+          onSave(cropped);
+        },
+        "image/jpeg",
+        0.92
+      );
+    };
+  };
+
+  return (
+    <div style={{ margin: "16px 0", padding: 16, background: "#f5f0e8", borderRadius: 12 }}>
+      <p><strong>Обрезка фото</strong></p>
+      <p style={{ fontSize: 14 }}>Передвигай фотографию пальцем, чтобы выбрать область.</p>
+
+      <div
+        style={{
+          width: frameSize,
+          height: frameSize,
+          maxWidth: "100%",
+          margin: "0 auto",
+          overflow: "hidden",
+          position: "relative",
+          background: "#ddd",
+          touchAction: "none",
+          borderRadius: 12,
+        }}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setDragStart({
+            x: e.clientX,
+            y: e.clientY,
+            ox: offset.x,
+            oy: offset.y,
+          });
+        }}
+        onPointerMove={handlePointerMove}
+        onPointerUp={() => setDragStart(null)}
+        onPointerCancel={() => setDragStart(null)}
+      >
+        {imageUrl && (
+          <img
+            src={imageUrl}
+            onLoad={(e) =>
+              setImageSize({
+                width: e.currentTarget.naturalWidth,
+                height: e.currentTarget.naturalHeight,
+              })
+            }
+            draggable={false}
+            style={{
+              position: "absolute",
+              width: displayWidth,
+              height: displayHeight,
+              maxWidth: "none",
+              left: "50%",
+              top: "50%",
+              transform: `translate(-50%, -50%) translate(${offset.x}px, ${offset.y}px) scale(${zoom})`,
+              transformOrigin: "center",
+              pointerEvents: "none",
+            }}
+          />
+        )}
+      </div>
+
+      <p>Увеличение</p>
+      <input
+        type="range"
+        min="1"
+        max="3"
+        step="0.05"
+        value={zoom}
+        onChange={(e) => setZoom(Number(e.target.value))}
+        style={{ width: "100%" }}
+      />
+
+      <button type="button" style={styles.button} onClick={cropPhoto}>
+        Применить обрезку
+      </button>
+      <button type="button" style={styles.secondary} onClick={onCancel}>
+        Отмена
+      </button>
+    </div>
+  );
+}
 
 
