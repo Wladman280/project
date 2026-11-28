@@ -12,11 +12,27 @@
 .contact-section{padding:0 0 80px}.contact-panel{background:#19222d;border:1px solid #303b48;padding:65px 70px;position:relative}.contact-panel h2{font-size:48px;margin:25px 0}.contact-panel p{max-width:470px;color:#aab2bb;line-height:1.8;font-size:13px;margin:0 0 28px}.contact-email{margin-top:25px;font-size:12px;color:#c3c9cf;letter-spacing:1px}.footer{border-top:1px solid #28323e;min-height:100px;display:flex;align-items:center;justify-content:space-between;color:#929ba5;font-size:10px}.footer button{border:0;background:none;color:var(--gold);font-size:11px}
 .modal-backdrop{position:fixed;inset:0;background:rgba(4,7,10,.78);backdrop-filter:blur(6px);z-index:60;display:grid;place-items:center;padding:20px}.review-modal{width:min(700px,100%);max-height:85vh;overflow:auto;background:#19222d;border:1px solid #4b5360;padding:40px;position:relative}.modal-close{position:absolute;top:12px;right:16px;background:none;border:0;color:#e6e8eb;font-size:28px}.review-modal h2{font-family:'Playfair Display',serif;font-size:30px}.full-review{white-space:pre-wrap;color:#c0c6ce;line-height:1.9;font-size:14px}
 @media(max-width:900px){.header{padding:0 24px}.nav{gap:16px}.nav-link{font-size:11px}.hero{grid-template-columns:1fr 1fr;min-height:620px}.hero-photo{height:400px}.hero-orbit{width:350px;height:350px}.floating-note{right:-2%;padding:14px}.intro-grid{grid-template-columns:1fr 1.5fr}.intro-grid p{grid-column:2}.intro-grid h2{font-size:34px}.split-heading h2{font-size:36px}.section-block,.courses,.reviews-section{padding:75px 0}.contact-panel{padding:45px}.reviews-preview{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:650px){.section-wrap{width:calc(100% - 34px)}.header{height:72px;padding:0 17px}.brand{font-size:13px}.brand-mark{width:34px;height:34px}.menu-toggle{display:block}.nav{display:none;position:absolute;top:71px;left:0;right:0;background:#111720;border-bottom:1px solid #303b49;padding:16px;flex-direction:column;align-items:stretch;gap:4px}.nav.open{display:flex}.nav-link{text-align:left;padding:13px 10px;font-size:13px}.nav-cta{margin-top:8px}.hero{display:flex;flex-direction:column;align-items:stretch;padding:58px 0 70px;min-height:unset}.hero h1{font-size:48px;line-height:1.12}.hero-lead{font-size:13px}.hero-actions{flex-wrap:wrap;gap:16px}.hero-stats{gap:12px;margin-top:35px}.hero-stats strong{font-size:10px}.hero-stats small{font-size:9px}.hero-visual{min-height:390px;margin-top:35px}.hero-photo{width:78%;height:360px}.hero-orbit{width:310px;height:310px;right:3%;top:8%}..floating-note{top:7%;right:0;transform:translateX(25%);z-index:5}.photo-caption{left:10%;bottom:16px}.hero-scroll{bottom:25px}.intro-band{padding:48px 0}.intro-grid{display:block}.intro-grid h2{font-size:34px;margin:22px 0}.intro-grid p{font-size:12px}.section-block,.courses,.reviews-section{padding:60px 0}.split-heading{display:block;margin:20px 0 30px}.split-heading h2{font-size:36px}.split-heading p{margin-top:18px}.feature-grid{grid-template-columns:1fr}.feature-card{min-height:unset;padding:24px}.course-grid{grid-template-columns:1fr}.course-card{padding:25px;min-height:unset}.reviews-preview{grid-template-columns:1fr}.review-card{min-height:unset}.review-list{grid-template-columns:1fr}.review-list-item{font-size:10px}.contact-section{padding-bottom:50px}.contact-panel{padding:32px 22px}.contact-panel h2{font-size:39px}.footer{padding:25px 0;gap:20px;flex-wrap:wrap}.footer>span{order:3;width:100%}.review-modal{padding:28px 22px}.full-review{font-size:12px}.button-gold{padding:14px 16px}}
+@media(max-width:650px){.section-wrap{width:calc(100% - 34px)}.header{height:72px;padding:0 17px}.brand{font-size:13px}.brand-mark{width:34px;height:34px}.menu-toggle{display:block}.nav{display:none;position:absolute;top:71px;left:0;right:0;background:#111720;border-bottom:1px solid #303b49;padding:16px;flex-direction:column;align-items:stretch;gap:4px}.nav.open{display:flex}.nav-link{text-align:left;padding:13px 10px;font-size:13px}.nav-cta{margin-top:8px}.hero{display:flex;flex-direction:column;align-items:stretch;padding:58px 0 70px;min-height:unset}.hero h1{font-size:48px;line-height:1.12}.hero-lead{font-size:13px}.hero-actions{flex-wrap:wrap;gap:16px}.hero-stats{gap:12px;margin-top:35px}.hero-stats strong{font-size:10px}.hero-stats small{font-size:9px}.hero-visual{min-height:390px;margin-top:35px}.hero-photo{width:78%;height:360px}.hero-orbit{width:310px;height:310px;right:3%;top:8%}.hero-scroll{bottom:25px}.intro-band{padding:48px 0}.intro-grid{display:block}.intro-grid h2{font-size:34px;margin:22px 0}.intro-grid p{font-size:12px}.section-block,.courses,.reviews-section{padding:60px 0}.split-heading{display:block;margin:20px 0 30px}.split-heading h2{font-size:36px}.split-heading p{margin-top:18px}.feature-grid{grid-template-columns:1fr}.feature-card{min-height:unset;padding:24px}.course-grid{grid-template-columns:1fr}.course-card{padding:25px;min-height:unset}.reviews-preview{grid-template-columns:1fr}.review-card{min-height:unset}.review-list{grid-template-columns:1fr}.review-list-item{font-size:10px}.contact-section{padding-bottom:50px}.contact-panel{padding:32px 22px}.contact-panel h2{font-size:39px}.footer{padding:25px 0;gap:20px;flex-wrap:wrap}.footer>span{order:3;width:100%}.review-modal{padding:28px 22px}.full-review{font-size:12px}.button-gold{padding:14px 16px}}
+/* Мобильный hero: компактный блок «DE» стоит справа и лишь слегка заходит на фото */
 @media (max-width: 650px) {
   .floating-note {
-    right: -35px !important;
-    top: 7% !important;
-    z-index: 5;
+    /* заход на фото около 20px (89% = правый край фото), блок не выходит за экран */
+    left: min(calc(89% - 20px), calc(100% - 59px));
+    right: auto;
+    top: 30px;
+    width: 68px;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 5px;
+    text-align: center;
   }
+  .floating-note > span {
+    font-size: 18px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 0 8px 6px;
+  }
+  .floating-note div { font-size: 9px; line-height: 1.5; }
+  .floating-note b { display: block; font-size: 12px; line-height: 1.35; margin-top: 3px; }
+  .photo-caption { left: calc(11% + 14px); bottom: 28px; }
 }
