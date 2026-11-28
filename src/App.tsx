@@ -1,8 +1,13 @@
-import { useState } from "react";
-import reviews from "./reviews.json";
+import { useState, useEffect } from "react";
+import { supabase } from "./supabase";
 
-type Review = { id: number; name: string; image: string; text: string; category: string };
-const reviewData = reviews as Review[];
+type Review = {
+  id: number;
+  name: string;
+  image_path: string | null;
+  text: string;
+  category: string;
+};
 
 const nav = ["Главная", "О преподавателе", "Обучение", "Отзывы", "Контакты"];
 
@@ -10,6 +15,43 @@ const nav = ["Главная", "О преподавателе", "Обучени�
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const BASE: string = (import.meta as any).env?.BASE_URL ?? "/";
 const asset = (path: string) => `${BASE}${path.replace(/^\//, "")}`;
+
+const reviewImage = (path: string | null) => {
+  if (!path) return "";
+
+  const { data } = supabase.storage
+    .from("site-media")
+    .getPublicUrl(path);
+
+  return data.publicUrl;
+};
+
+function App() {
+  const [reviewData, setReviewData] = useState<Review[]>([]);
+  const [loadingReviews, setLoadingReviews] = useState(true);
+  const [active, setActive] = useState("Главная");
+  const [selectedReview, setSelectedReview] = useState<Review | null>(null);
+  const [mobileMenu, setMobileMenu] = useState(false);
+
+  useEffect(() => {
+    const loadReviews = async () => {
+      const { data, error } = await supabase
+        .from("reviews")
+        .select("*")
+        .eq("published", true)
+        .order("sort_order", { ascending: true });
+
+      if (error) {
+        console.error("Ошибка загрузки отзывов:", error);
+      } else {
+        setReviewData(data ?? []);
+      }
+
+      setLoadingReviews(false);
+    };
+
+    loadReviews();
+  }, []);
 
 function App() {
   const [active, setActive] = useState("Главная");
@@ -290,7 +332,7 @@ function App() {
                 <div className="review-avatar">
                   {review.image ? (
                     <img
-                      src={asset(`legacy-img/${review.image}`)}
+                      src={reviewImage(review.image_path)}
                       alt={review.name}
                       onError={(e) => {
                         (e.currentTarget as HTMLImageElement).style.display = "none";
