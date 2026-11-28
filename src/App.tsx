@@ -163,7 +163,7 @@ function Site() {
           <div className="hero-visual">
             <div className="hero-photo">
               <img
-                src="https://omkwugadkrgeojxppcwl.supabase.co/storage/v1/object/public/site-media/teacher/profile.jpg?v=2"
+                src="https://omkwugadkrgeojxppcwl.supabase.co/storage/v1/object/public/site-media/teacher/profile.jpg?v=3"
                 alt="Преподаватель немецкого языка"
               />
             </div>
