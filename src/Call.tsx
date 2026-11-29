@@ -18,31 +18,32 @@ import { usePresenceHeartbeat } from "./presence";
 // Серверы, которые помогают устройствам найти друг друга
 // STUN — для определения публичного адреса
 // TURN — запасной ретранслятор, если прямое P2P соединение невозможно
+// Личный кабинет: dashboard.metered.ca (там же виден расход трафика)
+const TURN_USER = "7d34b7487387b95f71bf2b14";
+const TURN_PASSWORD = "RTmXMzUEkGepjOhy";
+
 const ICE_SERVERS: RTCIceServer[] = [
   { urls: "stun:stun.cloudflare.com:3478" },
-  { urls: "stun:stun.l.google.com:19302" },
-
-  // Бесплатный публичный TURN (Open Relay Project / Metered)
-  // Подходит для тестов и небольшой нагрузки
+  { urls: "stun:stun.relay.metered.ca:80" },
   {
-    urls: "turn:openrelay.metered.ca:80",
-    username: "openrelayproject",
-    credential: "openrelayproject",
+    urls: "turn:global.relay.metered.ca:80",
+    username: TURN_USER,
+    credential: TURN_PASSWORD,
   },
   {
-    urls: "turn:openrelay.metered.ca:443",
-    username: "openrelayproject",
-    credential: "openrelayproject",
+    urls: "turn:global.relay.metered.ca:80?transport=tcp",
+    username: TURN_USER,
+    credential: TURN_PASSWORD,
   },
   {
-    urls: "turn:openrelay.metered.ca:443?transport=tcp",
-    username: "openrelayproject",
-    credential: "openrelayproject",
+    urls: "turn:global.relay.metered.ca:443",
+    username: TURN_USER,
+    credential: TURN_PASSWORD,
   },
   {
-    urls: "turns:openrelay.metered.ca:443",
-    username: "openrelayproject",
-    credential: "openrelayproject",
+    urls: "turns:global.relay.metered.ca:443?transport=tcp",
+    username: TURN_USER,
+    credential: TURN_PASSWORD,
   },
 ];
 
