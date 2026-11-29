@@ -14,66 +14,84 @@ const SETTING = "arrival-sound";
 
 type Arrival = { id: string; name: string; time: string };
 
-// Браузер разрешает звук только после нажатия на странице
-let audio: AudioContext | undefined;
+/**
+ * Сигнал в виде WAV: три коротких восходящих тона, не спутать со звонком.
+ * Обычное аудио, в отличие от AudioContext, iPhone проигрывает надёжно
+ */
+const chimeFile = () => {
+  const rate = 22050;
+  const samples = Math.round(rate * 0.75);
+  const view = new DataView(new ArrayBuffer(44 + samples * 2));
+  const word = (at: number, text: string) =>
+    [...text].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
 
-const unlock = () => {
-  try {
-    audio ??= new AudioContext();
-    if (audio.state !== "running") audio.resume().catch(() => {});
-  } catch {
-    // Без звука сообщение всё равно появится на экране
+  word(0, "RIFF");
+  view.setUint32(4, 36 + samples * 2, true);
+  word(8, "WAVE");
+  word(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // без сжатия
+  view.setUint16(22, 1, true); // один канал
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  word(36, "data");
+  view.setUint32(40, samples * 2, true);
+
+  for (let n = 0; n < samples; n++) {
+    let value = 0;
+    [660, 880, 1320].forEach((frequency, i) => {
+      const t = n / rate - i * 0.18;
+      if (t < 0 || t > 0.36) return;
+      // Плавное начало и затухание, чтобы не было щелчков
+      const volume = Math.min(t / 0.02, 1) * Math.min((0.36 - t) / 0.2, 1);
+      value += 0.45 * volume * Math.sin(2 * Math.PI * frequency * t);
+    });
+    view.setInt16(44 + n * 2, Math.max(-1, Math.min(1, value)) * 32767, true);
   }
+  return URL.createObjectURL(new Blob([view], { type: "audio/wav" }));
 };
 
-// iPhone в беззвучном режиме глушит звуки сайтов. Режим «playback»
-// это отменяет (iOS 17 и новее), остальные устройства его пропускают
-const setSession = (type: "playback" | "auto") => {
-  const session = (
-    navigator as Navigator & { audioSession?: { type: string } }
-  ).audioSession;
-  if (session) session.type = type;
-};
-let release: number | undefined;
+// Один проигрыватель на всю страницу: разрешение браузер даёт именно ему
+let player: HTMLAudioElement | undefined;
+let allowed = false;
+const getPlayer = () => (player ??= new Audio(chimeFile()));
 
-/** Три коротких восходящих тона: не спутать со звонком. false: звука нет */
+/** Браузер разрешает звук только после нажатия: тихо пробуем проигрыватель */
+const unlock = () => {
+  if (allowed) return;
+  const audio = getPlayer();
+  audio.muted = true;
+  audio
+    .play()
+    .then(() => {
+      allowed = true;
+      // Если тем временем начался настоящий сигнал, не прерываем его
+      if (!audio.muted) return;
+      audio.pause();
+      audio.currentTime = 0;
+      audio.muted = false;
+    })
+    .catch(() => {
+      // Попробуем при следующем нажатии
+    });
+};
+
+/** Играет сигнал. Возвращает "" или причину, по которой звука нет */
 const chime = async () => {
   (
     navigator as Navigator & { vibrate?: (time: number) => boolean }
   ).vibrate?.(200);
-  const output = audio;
-  if (!output) return false;
-
   try {
-    setSession("playback");
-    // Сразу после сигнала обычный режим, чтобы не мешать микрофону в звонке
-    window.clearTimeout(release);
-    release = window.setTimeout(() => setSession("auto"), 900);
-
-    // После возврата из фона iPhone может приостановить звук
-    if (output.state !== "running") {
-      await Promise.race([
-        output.resume(),
-        new Promise((done) => window.setTimeout(done, 300)),
-      ]);
-    }
-    if (output.state !== "running") return false;
-
-    [660, 880, 1320].forEach((frequency, i) => {
-      const start = output.currentTime + i * 0.18;
-      const tone = output.createOscillator();
-      const volume = output.createGain();
-      tone.frequency.value = frequency;
-      volume.gain.setValueAtTime(0.001, start);
-      volume.gain.exponentialRampToValueAtTime(0.5, start + 0.02);
-      volume.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
-      tone.connect(volume).connect(output.destination);
-      tone.start(start);
-      tone.stop(start + 0.36);
-    });
-    return true;
-  } catch {
-    return false;
+    const audio = getPlayer();
+    audio.muted = false;
+    audio.currentTime = 0;
+    await audio.play();
+    allowed = true;
+    return "";
+  } catch (error) {
+    return (error as Error).name || "ошибка";
   }
 };
 
@@ -117,10 +135,10 @@ export default function StudentArrivals() {
   const mayPlay = useRef<() => boolean>(() => false);
   mayPlay.current = () => sound && !inCall();
 
-  // Любое нажатие на странице разрешает звук. iPhone учитывает не все
-  // события, поэтому их несколько
+  // Любое нажатие на странице разрешает звук. Только события, которые
+  // Safari тоже считает настоящим нажатием
   useEffect(() => {
-    const events = ["pointerup", "touchend", "click", "keydown"];
+    const events = ["touchend", "click", "keydown"];
     events.forEach((e) => document.addEventListener(e, unlock, true));
     return () =>
       events.forEach((e) => document.removeEventListener(e, unlock, true));
@@ -193,7 +211,15 @@ export default function StudentArrivals() {
           ...old.filter((a) => !came.includes(a.id)),
           ...fresh,
         ]);
-        if (mayPlay.current()) chime();
+        // Проверки не ждут, пока доиграет или не запустится звук
+        if (mayPlay.current()) {
+          chime().then((problem) => {
+            if (!active) return;
+            setHint(
+              problem ? "Звук ещё не включён: нажмите «Проверить звук»." : ""
+            );
+          });
+        }
       } finally {
         loading = false;
       }
@@ -212,11 +238,11 @@ export default function StudentArrivals() {
   }, []);
 
   const test = async () => {
-    unlock();
+    const problem = await chime();
     setHint(
-      (await chime())
-        ? "Не слышно? Прибавьте громкость и выключите беззвучный режим."
-        : "Браузер не включил звук. Обновите страницу и нажмите ещё раз."
+      problem
+        ? `Браузер не включил звук (${problem}). Обновите страницу и нажмите ещё раз.`
+        : "Сигнал проигран. Не слышно? Прибавьте громкость."
     );
   };
 
