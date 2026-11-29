@@ -1,0 +1,7 @@
+/* Presence indicators: match the project's dark palette */
+.presence-badge{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:#cbd2dc;line-height:1.4}
+.presence-dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:#8b929c;flex-shrink:0}
+.presence-online .presence-dot{background:#35c979;box-shadow:0 0 7px rgba(53,201,121,.35)}
+.presence-busy .presence-dot{background:#e8a43c;box-shadow:0 0 7px rgba(232,164,60,.3)}
+.presence-offline .presence-dot{background:#8b929c}
+.presence-lastseen{width:100%;margin-left:14px;color:#8f9aa8;font-size:10px}

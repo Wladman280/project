@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase } from "./supabase";
 import Avatar from "./Avatar";
+import { usePresence, PresenceBadge, lastSeenText } from "./Presence";
 import { isPhone, styles } from "./AddStudent";
 
 type Student = {
@@ -108,21 +109,24 @@ export default function Students({
   active: boolean;
 }) {
   const [students, setStudents] = useState<Student[]>([]);
+  const { users, statusOf } = usePresence(teacherId, "teacher", false, false);
+  const [lastSeen, setLastSeen] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
-    const [profiles, contacts] = await Promise.all([
+    const [profiles, contacts, seen] = await Promise.all([
       supabase
         .from("student_profiles")
         .select("id, full_name")
         .neq("id", teacherId),
       supabase.from("student_contacts").select("student_id, email, phone"),
+      supabase.from("user_last_seen").select("user_id, last_seen"),
     ]);
 
     // Без контактов список всё равно показываем
-    const failed = profiles.error ?? contacts.error;
+    const failed = profiles.error ?? contacts.error ?? seen.error;
     setError(failed ? "Не удалось загрузить: " + failed.message : "");
 
     if (!profiles.error) {
@@ -135,6 +139,9 @@ export default function Students({
           }[]
         ).map((c) => [c.student_id, c])
       );
+      setLastSeen(Object.fromEntries(
+        ((seen.data ?? []) as { user_id: string; last_seen: string }[]).map((row) => [row.user_id, row.last_seen])
+      ));
       setStudents(
         ((profiles.data ?? []) as { id: string; full_name: string | null }[])
           .map((p) => ({
@@ -188,6 +195,13 @@ export default function Students({
                   )}
                 </div>
               </div>
+            </div>
+            <div style={{ marginTop: 6 }}>
+              <PresenceBadge
+                status={statusOf(student.id, "student")}
+                lastSeen={lastSeen[student.id] ?? users[student.id]?.last_seen}
+                showLastSeen
+              />
             </div>
             {editing === student.id ? (
               <EditStudent
