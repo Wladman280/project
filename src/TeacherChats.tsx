@@ -8,7 +8,6 @@ import {
 import { supabase } from "./supabase";
 import Chat from "./Chat";
 import Avatar from "./Avatar";
-import { usePresence, PresenceBadge } from "./Presence";
 import { CallButton } from "./Call";
 import {
   CreateGroup,
@@ -109,7 +108,6 @@ export default function TeacherChats({
   onUnread: (count: number) => void;
 }) {
   const [students, setStudents] = useState<Student[]>([]);
-  const { users, statusOf } = usePresence(teacherId, "teacher", false, false);
   const [unread, setUnread] = useState<Record<string, number>>({});
   const [last, setLast] = useState<Record<string, LastMessage>>({});
   const [selected, setSelected] = useState<string | null>(null);
@@ -415,7 +413,6 @@ export default function TeacherChats({
                   />
                   <span style={styles.info}>
                     <strong>{studentName(student)}</strong>
-                    <PresenceBadge status={statusOf(student.id, "student")} />
                     <small style={styles.preview}>
                       {message
                         ? (message.sender_id === teacherId ? "Вы: " : "") +
