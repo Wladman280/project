@@ -18,12 +18,26 @@ import { usePresenceHeartbeat } from "./presence";
 // Серверы, которые помогают устройствам найти друг друга
 // STUN — для определения публичного адреса
 // TURN — запасной ретранслятор, если прямое P2P соединение невозможно
-// Личный кабинет: dashboard.metered.ca (там же виден расход трафика)
+// Расход трафика виден в личных кабинетах expressturn.com и dashboard.metered.ca
+
+// Основной: ExpressTURN
+const EXPRESS_USER = "000000002111369573";
+const EXPRESS_PASSWORD = "tngEpcOKF0ScXbpkkIKf26jqfhM=";
+
+// Запасной: Metered
 const TURN_USER = "7d34b7487387b95f71bf2b14";
 const TURN_PASSWORD = "RTmXMzUEkGepjOhy";
 
 const ICE_SERVERS: RTCIceServer[] = [
   { urls: "stun:stun.cloudflare.com:3478" },
+  {
+    urls: [
+      "turn:free.expressturn.com:3478",
+      "turn:free.expressturn.com:3478?transport=tcp",
+    ],
+    username: EXPRESS_USER,
+    credential: EXPRESS_PASSWORD,
+  },
   { urls: "stun:stun.relay.metered.ca:80" },
   {
     urls: "turn:global.relay.metered.ca:80",
@@ -91,6 +105,8 @@ type Session = {
   startedAt: number;
   connectedAt: number;
   unstable: boolean;
+  /** Как идёт разговор. Пустая строка: пока неизвестно */
+  route: "" | "direct" | "relay";
   mic: boolean;
   camera: boolean;
   facing: "user" | "environment";
@@ -118,6 +134,30 @@ const mediaError = (error: unknown) => {
   return "Микрофон не найден или занят другой программой.";
 };
 
+/** Напрямую или через TURN: смотрим, какую пару адресов выбрал браузер */
+const routeOf = (report: RTCStatsReport): Session["route"] => {
+  const all: any[] = [];
+  report.forEach((item) => all.push(item));
+  const transport = all.find(
+    (r) => r.type === "transport" && r.selectedCandidatePairId
+  );
+  // В Firefox нет первой записи, выбранная пара отмечена сама
+  const pair = transport
+    ? report.get(transport.selectedCandidatePairId)
+    : all.find(
+        (r) =>
+          r.type === "candidate-pair" &&
+          (r.selected || (r.nominated && r.state === "succeeded"))
+      );
+  if (!pair) return "";
+  const ends = [pair.localCandidateId, pair.remoteCandidateId].map(
+    (id) => report.get(id)?.candidateType
+  );
+  // TURN с любой стороны означает, что разговор идёт через него
+  if (ends.includes("relay")) return "relay";
+  return ends.every(Boolean) ? "direct" : "";
+};
+
 const newSession = (
   id: string,
   studentId: string,
@@ -135,6 +175,7 @@ const newSession = (
   startedAt: Date.now(),
   connectedAt: 0,
   unstable: false,
+  route: "",
   mic: true,
   camera: true,
   facing: "user",
@@ -187,6 +228,8 @@ class Calls {
     const poll = window.setInterval(() => {
       const s = this.session;
       if (s && (s.phase !== "active" || ++ticks % 4 === 0)) this.refresh(s.id);
+      // Во время разговора путь соединения может измениться
+      if (s?.phase === "active") this.checkRoute(s);
     }, 2500);
 
     const onVisible = () => {
@@ -444,6 +487,7 @@ class Calls {
         s.phase = "active";
         s.unstable = false;
         s.connectedAt ||= Date.now();
+        this.checkRoute(s);
       } else if (state === "disconnected") {
         s.unstable = true;
         this.wait(s, LOST_TIME, () => this.fail(s, "Связь прервалась."));
@@ -454,6 +498,16 @@ class Calls {
       this.changed();
     };
     return pc;
+  }
+
+  private async checkRoute(s: Session) {
+    const report = await s.pc?.getStats().catch(() => undefined);
+    if (!report || this.session !== s) return;
+    const route = routeOf(report);
+    if (route && route !== s.route) {
+      s.route = route;
+      this.changed();
+    }
   }
 
   private outgoingTrack(s: Session, kind: string) {
@@ -1014,6 +1068,9 @@ function CallScreen({ calls }: { calls: Calls }) {
         {!mini && active && (
           <div style={styles.top}>
             {s.peer.name} · {duration(s.connectedAt)}
+            {s.route && (
+              <div>{s.route === "relay" ? "Через TURN" : "Напрямую"}</div>
+            )}
           </div>
         )}
       </div>
