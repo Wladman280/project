@@ -4,7 +4,7 @@ import { supabase } from "./supabase";
 // Без похожих знаков (0 и O, 1 и l), чтобы пароль было легко переписать
 const LETTERS = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-const newPassword = () =>
+export const newPassword = () =>
   Array.from(
     crypto.getRandomValues(new Uint32Array(10)),
     (n) => LETTERS[n % LETTERS.length]
@@ -14,16 +14,16 @@ const cabinetAddress = () =>
   window.location.origin + window.location.pathname + "?auth=1";
 
 // Достаёт из ответа функции понятный текст ошибки
-async function errorText(error: { message: string; context?: unknown }) {
+export async function errorText(error: { message: string; context?: unknown }) {
   const response = error.context;
   if (!(response instanceof Response)) {
     return "нет связи с функцией add-student. Проверьте, что она создана в Supabase.";
   }
+  const body = await response.json().catch(() => null);
+  if (body?.error) return body.error;
   if (response.status === 404) {
     return "функция add-student не найдена в Supabase.";
   }
-  const body = await response.json().catch(() => null);
-  if (body?.error) return body.error;
   if (response.status === 401) {
     return "Supabase отклонил запрос. Отключите у функции «Verify JWT with legacy secret».";
   }
@@ -37,6 +37,53 @@ export const isPhone = (value: string) => {
   const digits = value.replace(/\D/g, "").length;
   return /^\+?[\d\s()-]+$/.test(value.trim()) && digits >= 6 && digits <= 15;
 };
+
+/** Данные для входа, которые учитель передаёт ученику */
+export function Credentials({
+  heading,
+  warning,
+  email,
+  password,
+  againLabel,
+  onAgain,
+}: {
+  heading: string;
+  warning?: string;
+  email: string;
+  password: string;
+  againLabel: string;
+  onAgain: () => void;
+}) {
+  const [message, setMessage] = useState("");
+  const invite = `Кабинет ученика: ${cabinetAddress()}\nEmail: ${email}\nПароль: ${password}\nПосле входа смените пароль в разделе «Профиль».`;
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(invite);
+      setMessage("Скопировано.");
+    } catch {
+      setMessage("Не удалось скопировать. Выделите текст вручную.");
+    }
+  };
+
+  return (
+    <div style={styles.card}>
+      <strong style={{ display: "block", marginTop: 12 }}>{heading}</strong>
+      {warning && <p role="alert">{warning}</p>}
+      <p>Отправьте эти данные ученику. Позже пароль здесь посмотреть нельзя.</p>
+      <p style={styles.invite}>{invite}</p>
+      <div style={styles.row}>
+        <button type="button" style={styles.main} onClick={copy}>
+          Скопировать
+        </button>
+        <button type="button" style={styles.plain} onClick={onAgain}>
+          {againLabel}
+        </button>
+      </div>
+      {message && <p role="status">{message}</p>}
+    </div>
+  );
+}
 
 /** Форма регистрации нового ученика */
 export default function AddStudent({
@@ -90,37 +137,16 @@ export default function AddStudent({
     setBusy(false);
   };
 
-  const invite = (c: Created) =>
-    `Кабинет ученика: ${cabinetAddress()}\nEmail: ${c.email}\nПароль: ${c.password}\nПосле входа смените пароль в разделе «Профиль».`;
-
-  const copy = async (c: Created) => {
-    try {
-      await navigator.clipboard.writeText(invite(c));
-      setMessage("Скопировано.");
-    } catch {
-      setMessage("Не удалось скопировать. Выделите текст вручную.");
-    }
-  };
-
   if (created) {
     return (
-      <div style={styles.card}>
-        <strong style={{ display: "block", marginTop: 12 }}>
-          Ученик добавлен
-        </strong>
-        {created.warning && <p role="alert">{created.warning}</p>}
-        <p>Отправьте ему эти данные. Позже пароль здесь посмотреть нельзя.</p>
-        <p style={styles.invite}>{invite(created)}</p>
-        <div style={styles.row}>
-          <button type="button" style={styles.main} onClick={() => copy(created)}>
-            Скопировать
-          </button>
-          <button type="button" style={styles.plain} onClick={reset}>
-            Добавить ещё
-          </button>
-        </div>
-        {message && <p role="status">{message}</p>}
-      </div>
+      <Credentials
+        heading="Ученик добавлен"
+        warning={created.warning}
+        email={created.email}
+        password={created.password}
+        againLabel="Добавить ещё"
+        onAgain={reset}
+      />
     );
   }
 

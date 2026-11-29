@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase } from "./supabase";
 import Avatar from "./Avatar";
-import AddStudent, { isPhone, styles } from "./AddStudent";
+import { isPhone, styles } from "./AddStudent";
 
 type Student = {
   id: string;
@@ -99,7 +99,7 @@ function EditStudent({
   );
 }
 
-/** Вкладка «Ученики»: регистрация и список с контактами */
+/** Вкладка «Ученики»: список с контактами */
 export default function Students({
   teacherId,
   active,
@@ -156,14 +156,14 @@ export default function Students({
 
   return (
     <section style={styles.box}>
-      <h2 style={styles.heading}>Регистрация ученика</h2>
-      <AddStudent onAdded={load} />
-
       <h2 style={styles.heading}>
         Ученики{!loading && ` (${students.length})`}
       </h2>
       {error && <p role="alert">{error}</p>}
       {loading && <p>Загружаем учеников…</p>}
+      {!loading && !error && !students.length && (
+        <p>Учеников пока нет. Добавьте их во вкладке «Регистрация».</p>
+      )}
 
       {students.map((student) => {
         const name = student.full_name?.trim() || "Без имени";
