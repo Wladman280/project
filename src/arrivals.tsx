@@ -17,34 +17,64 @@ type Arrival = { id: string; name: string; time: string };
 // Браузер разрешает звук только после нажатия на странице
 let audio: AudioContext | undefined;
 
-const unlock = async () => {
+const unlock = () => {
   try {
     audio ??= new AudioContext();
-    if (audio.state !== "running") await audio.resume();
+    if (audio.state !== "running") audio.resume().catch(() => {});
   } catch {
     // Без звука сообщение всё равно появится на экране
   }
 };
 
-/** Три коротких восходящих тона: не спутать со звонком */
-const chime = () => {
+// iPhone в беззвучном режиме глушит звуки сайтов. Режим «playback»
+// это отменяет (iOS 17 и новее), остальные устройства его пропускают
+const setSession = (type: "playback" | "auto") => {
+  const session = (
+    navigator as Navigator & { audioSession?: { type: string } }
+  ).audioSession;
+  if (session) session.type = type;
+};
+let release: number | undefined;
+
+/** Три коротких восходящих тона: не спутать со звонком. false: звука нет */
+const chime = async () => {
   (
     navigator as Navigator & { vibrate?: (time: number) => boolean }
   ).vibrate?.(200);
   const output = audio;
-  if (output?.state !== "running") return;
-  [660, 880, 1320].forEach((frequency, i) => {
-    const start = output.currentTime + i * 0.18;
-    const tone = output.createOscillator();
-    const volume = output.createGain();
-    tone.frequency.value = frequency;
-    volume.gain.setValueAtTime(0.001, start);
-    volume.gain.exponentialRampToValueAtTime(0.3, start + 0.02);
-    volume.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
-    tone.connect(volume).connect(output.destination);
-    tone.start(start);
-    tone.stop(start + 0.36);
-  });
+  if (!output) return false;
+
+  try {
+    setSession("playback");
+    // Сразу после сигнала обычный режим, чтобы не мешать микрофону в звонке
+    window.clearTimeout(release);
+    release = window.setTimeout(() => setSession("auto"), 900);
+
+    // После возврата из фона iPhone может приостановить звук
+    if (output.state !== "running") {
+      await Promise.race([
+        output.resume(),
+        new Promise((done) => window.setTimeout(done, 300)),
+      ]);
+    }
+    if (output.state !== "running") return false;
+
+    [660, 880, 1320].forEach((frequency, i) => {
+      const start = output.currentTime + i * 0.18;
+      const tone = output.createOscillator();
+      const volume = output.createGain();
+      tone.frequency.value = frequency;
+      volume.gain.setValueAtTime(0.001, start);
+      volume.gain.exponentialRampToValueAtTime(0.5, start + 0.02);
+      volume.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
+      tone.connect(volume).connect(output.destination);
+      tone.start(start);
+      tone.stop(start + 0.36);
+    });
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 // Таймер в отдельном потоке: в свёрнутой вкладке компьютера обычный
@@ -81,6 +111,8 @@ export default function StudentArrivals() {
   const [sound, setSound] = useState(soundSaved);
   const [arrivals, setArrivals] = useState<Arrival[]>([]);
   const inCall = useCallCheck();
+  // Подсказка после проверки звука
+  const [hint, setHint] = useState("");
   // Читается в момент сигнала, проверка при переключении не начинается заново
   const mayPlay = useRef<() => boolean>(() => false);
   mayPlay.current = () => sound && !inCall();
@@ -179,8 +211,18 @@ export default function StudentArrivals() {
     };
   }, []);
 
+  const test = async () => {
+    unlock();
+    setHint(
+      (await chime())
+        ? "Не слышно? Прибавьте громкость и выключите беззвучный режим."
+        : "Браузер не включил звук. Обновите страницу и нажмите ещё раз."
+    );
+  };
+
   const toggle = () => {
     setSound(!sound);
+    setHint("");
     try {
       window.localStorage.setItem(SETTING, sound ? "off" : "on");
     } catch {
@@ -203,11 +245,12 @@ export default function StudentArrivals() {
           <button
             type="button"
             style={styles.button}
-            onClick={() => unlock().then(chime)}
+            onClick={test}
           >
             Проверить звук
           </button>
         )}
+        {hint && <small style={styles.hint}>{hint}</small>}
       </div>
 
       {/* Поверх открытого чата, но под экраном звонка */}
@@ -243,6 +286,7 @@ const styles: Record<string, CSSProperties> = {
     border: 0,
     borderRadius: 8,
   },
+  hint: { flexBasis: "100%", fontSize: 12, color: "#6b6357" },
   notes: {
     position: "fixed",
     top: "calc(env(safe-area-inset-top, 0px) + 68px)",
