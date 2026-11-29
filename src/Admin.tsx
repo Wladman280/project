@@ -5,6 +5,7 @@ import TeacherChats from "./TeacherChats";
 import { CallProvider } from "./Call";
 import Students from "./Students";
 import Registration from "./Registration";
+import Traffic from "./Traffic";
 import { AvatarUpload, teacherSitePhoto } from "./Avatar";
 
 type Review = {
@@ -25,6 +26,7 @@ const TABS = [
   { id: "register", label: "Регистрация" },
   { id: "reviews", label: "Отзывы" },
   { id: "photo", label: "Фото" },
+  { id: "traffic", label: "Трафик" },
 ] as const;
 
 type Tab = (typeof TABS)[number]["id"];
@@ -398,6 +400,10 @@ export default function Admin() {
               teacherId={user.id}
               active={tab === "register"}
             />
+          </div>
+
+          <div hidden={tab !== "traffic"}>
+            <Traffic active={tab === "traffic"} />
           </div>
 
           <div hidden={tab !== "photo"}>

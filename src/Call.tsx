@@ -11,6 +11,15 @@ import {
 import { supabase } from "./supabase";
 import Avatar, { teacherSitePhoto } from "./Avatar";
 import { usePresenceHeartbeat } from "./presence";
+import {
+  describePath,
+  formatBytes,
+  pathLabel,
+  PROVIDERS,
+  readStats,
+  type PathStats,
+  type PeerPath,
+} from "./callPath";
 
 // Видеозвонок один на один. Видео и звук идут напрямую между устройствами,
 // через таблицу call_signals передаются только служебные сигналы
@@ -105,8 +114,16 @@ type Session = {
   startedAt: number;
   connectedAt: number;
   unstable: boolean;
-  /** Как идёт разговор. Пустая строка: пока неизвестно */
-  route: "" | "direct" | "relay";
+  /** Как идёт разговор у этого устройства и у собеседника */
+  stats?: PathStats;
+  peerPath?: PeerPath;
+  /** Канал, по которому устройства сообщают друг другу о своём пути */
+  channel?: RTCDataChannel;
+  /** Какой TURN выдал адрес */
+  relayUrls: Map<string, string>;
+  /** Передано и получено, в байтах по парам адресов */
+  traffic: Map<string, number>;
+  polls: number;
   mic: boolean;
   camera: boolean;
   facing: "user" | "environment";
@@ -134,29 +151,8 @@ const mediaError = (error: unknown) => {
   return "Микрофон не найден или занят другой программой.";
 };
 
-/** Напрямую или через TURN: смотрим, какую пару адресов выбрал браузер */
-const routeOf = (report: RTCStatsReport): Session["route"] => {
-  const all: any[] = [];
-  report.forEach((item) => all.push(item));
-  const transport = all.find(
-    (r) => r.type === "transport" && r.selectedCandidatePairId
-  );
-  // В Firefox нет первой записи, выбранная пара отмечена сама
-  const pair = transport
-    ? report.get(transport.selectedCandidatePairId)
-    : all.find(
-        (r) =>
-          r.type === "candidate-pair" &&
-          (r.selected || (r.nominated && r.state === "succeeded"))
-      );
-  if (!pair) return "";
-  const ends = [pair.localCandidateId, pair.remoteCandidateId].map(
-    (id) => report.get(id)?.candidateType
-  );
-  // TURN с любой стороны означает, что разговор идёт через него
-  if (ends.includes("relay")) return "relay";
-  return ends.every(Boolean) ? "direct" : "";
-};
+const totalBytes = (s: Session) =>
+  Array.from(s.traffic.values()).reduce((sum, n) => sum + n, 0);
 
 const newSession = (
   id: string,
@@ -175,7 +171,9 @@ const newSession = (
   startedAt: Date.now(),
   connectedAt: 0,
   unstable: false,
-  route: "",
+  relayUrls: new Map(),
+  traffic: new Map(),
+  polls: 0,
   mic: true,
   camera: true,
   facing: "user",
@@ -193,6 +191,7 @@ class Calls {
   private closed = new Set<string>();
   private incoming: Promise<unknown> = Promise.resolve();
   private outgoing: Promise<unknown> = Promise.resolve();
+  private saving: Promise<unknown> = Promise.resolve();
   private userId: string;
   readonly isTeacher: boolean;
   private changed: () => void;
@@ -228,8 +227,12 @@ class Calls {
     const poll = window.setInterval(() => {
       const s = this.session;
       if (s && (s.phase !== "active" || ++ticks % 4 === 0)) this.refresh(s.id);
-      // Во время разговора путь соединения может измениться
-      if (s?.phase === "active") this.checkRoute(s);
+      // Во время разговора считаем трафик и следим за путём соединения
+      if (s?.phase === "active") {
+        this.checkPath(s);
+        // Примерно раз в полминуты, чтобы запись не пропала при обрыве
+        if (++s.polls % 12 === 1) this.saveTraffic(s);
+      }
     }, 2500);
 
     const onVisible = () => {
@@ -462,8 +465,18 @@ class Calls {
   private connect(s: Session) {
     const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
     s.pc = pc;
+    // Служебный канал есть у обеих сторон с заранее заданным номером
+    const channel = pc.createDataChannel("path", { negotiated: true, id: 0 });
+    s.channel = channel;
+    channel.onopen = () => this.tellPeer(s);
+    channel.onmessage = (e) => this.heardPeer(s, e.data);
     pc.onicecandidate = (e) => {
       if (e.candidate) {
+        const url: string | undefined =
+          (e as any).url ?? (e.candidate as any).url;
+        if (e.candidate.type === "relay" && url) {
+          s.relayUrls.set(`${e.candidate.address}:${e.candidate.port}`, url);
+        }
         this.send(s, "ice", {
           to: s.peerDevice,
           candidate: e.candidate.toJSON(),
@@ -487,7 +500,7 @@ class Calls {
         s.phase = "active";
         s.unstable = false;
         s.connectedAt ||= Date.now();
-        this.checkRoute(s);
+        this.checkPath(s);
       } else if (state === "disconnected") {
         s.unstable = true;
         this.wait(s, LOST_TIME, () => this.fail(s, "Связь прервалась."));
@@ -500,14 +513,58 @@ class Calls {
     return pc;
   }
 
-  private async checkRoute(s: Session) {
+  private async checkPath(s: Session) {
     const report = await s.pc?.getStats().catch(() => undefined);
     if (!report || this.session !== s) return;
-    const route = routeOf(report);
-    if (route && route !== s.route) {
-      s.route = route;
+    const stats = readStats(report, s.relayUrls);
+    if (!stats) return;
+    const first = !s.stats;
+    s.stats = stats;
+    stats.pairs.forEach((bytes, id) => s.traffic.set(id, bytes));
+    this.tellPeer(s);
+    if (first) this.saveTraffic(s);
+    this.changed();
+  }
+
+  private tellPeer(s: Session) {
+    if (s.channel?.readyState !== "open" || !s.stats) return;
+    const { relay, provider } = s.stats;
+    s.channel.send(JSON.stringify({ relay, provider }));
+  }
+
+  private heardPeer(s: Session, text: unknown) {
+    try {
+      const { relay, provider } = JSON.parse(String(text));
+      s.peerPath = {
+        relay: relay === true,
+        provider: PROVIDERS.includes(provider) ? provider : "",
+      };
       this.changed();
+    } catch {
+      // Непонятное сообщение не мешает разговору
     }
+  }
+
+  /** Запись в историю трафика. Ведёт только учитель */
+  private saveTraffic(s: Session) {
+    if (!this.isTeacher || !s.connectedAt || !s.stats) return;
+    const row = {
+      call_id: s.id,
+      student_id: s.studentId,
+      started_at: new Date(s.connectedAt).toISOString(),
+      seconds: Math.max(0, Math.round((Date.now() - s.connectedAt) / 1000)),
+      bytes: Math.round(totalBytes(s)),
+      ...describePath(s.stats, s.peerPath),
+    };
+    // По очереди, чтобы старая запись не заменила новую
+    this.saving = this.saving.then(async () => {
+      try {
+        const { error } = await supabase.from("call_traffic").upsert(row);
+        if (error) console.warn("traffic", error.message);
+      } catch (error) {
+        console.warn("traffic", error);
+      }
+    });
   }
 
   private outgoingTrack(s: Session, kind: string) {
@@ -781,6 +838,8 @@ class Calls {
   private release(s: Session) {
     this.closed.add(s.id);
     window.clearTimeout(s.timer);
+    this.saveTraffic(s);
+    if (s.channel) s.channel.onopen = s.channel.onmessage = null;
     if (s.pc) {
       s.pc.onconnectionstatechange = null;
       s.pc.onicecandidate = null;
@@ -1068,8 +1127,11 @@ function CallScreen({ calls }: { calls: Calls }) {
         {!mini && active && (
           <div style={styles.top}>
             {s.peer.name} · {duration(s.connectedAt)}
-            {s.route && (
-              <div>{s.route === "relay" ? "Через TURN" : "Напрямую"}</div>
+            {s.stats && (
+              <div style={styles.traffic}>
+                {pathLabel(describePath(s.stats, s.peerPath))} ·{" "}
+                {formatBytes(totalBytes(s))}
+              </div>
             )}
           </div>
         )}
@@ -1291,6 +1353,7 @@ const styles = {
     textOverflow: "ellipsis",
     whiteSpace: "nowrap" as const,
   },
+  traffic: { fontSize: 11, opacity: 0.75 },
   warning: { margin: 0, padding: "6px 12px", textAlign: "center" as const },
   controls: {
     width: "100%",
