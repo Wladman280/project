@@ -9,6 +9,7 @@ import { supabase } from "./supabase";
 import Chat from "./Chat";
 import Avatar from "./Avatar";
 import { CallButton } from "./Call";
+import { PresenceBadge, usePresence } from "./presence";
 import {
   CreateGroup,
   GroupChat,
@@ -123,6 +124,7 @@ export default function TeacherChats({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const requestRef = useRef(0);
+  const presence = usePresence(active);
 
   const load = useCallback(async () => {
     const request = ++requestRef.current;
@@ -289,6 +291,7 @@ export default function TeacherChats({
           userId={teacherId}
           visible={active}
           title={studentName(current)}
+          subtitle={<PresenceBadge people={presence} userId={current.id} />}
           peerId={current.id}
           teacherId={teacherId}
           onBack={() => {
@@ -413,6 +416,7 @@ export default function TeacherChats({
                   />
                   <span style={styles.info}>
                     <strong>{studentName(student)}</strong>
+                    <PresenceBadge people={presence} userId={student.id} />
                     <small style={styles.preview}>
                       {message
                         ? (message.sender_id === teacherId ? "Вы: " : "") +

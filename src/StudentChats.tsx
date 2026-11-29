@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import Chat from "./Chat";
 import Avatar, { teacherSitePhoto } from "./Avatar";
 import { CallButton } from "./Call";
+import { PresenceBadge, usePresence } from "./presence";
 import { ChatRow, GroupChat, GroupRow, useGroups } from "./Groups";
 
 /** Чаты ученика: личный с учителем и общие */
@@ -25,6 +26,10 @@ export default function StudentChats({
   const { groups, loaded, error, reload } = useGroups();
   const [open, setOpen] = useState<"personal" | number | null>(null);
   const [personal, setPersonal] = useState(0);
+  const presence = usePresence(visible);
+  const teacherStatus = (
+    <PresenceBadge people={presence} userId={teacherId} />
+  );
 
   const total = personal + groups.reduce((sum, g) => sum + g.unread, 0);
   useEffect(() => {
@@ -62,6 +67,7 @@ export default function StudentChats({
         <div style={styles.list}>
           <ChatRow
             title="Учитель"
+            status={teacherStatus}
             preview="Личный чат"
             unread={personal}
             avatar={
@@ -93,6 +99,7 @@ export default function StudentChats({
           visible={visible && open === "personal"}
           onUnread={setPersonal}
           title="Учитель"
+          subtitle={teacherStatus}
           peerId={teacherId}
           teacherId={teacherId}
           myName={myName}

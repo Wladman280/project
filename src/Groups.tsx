@@ -91,12 +91,15 @@ export function useGroups() {
 /** Строка в списке чатов */
 export function ChatRow({
   title,
+  status,
   preview,
   unread,
   avatar,
   onClick,
 }: {
   title: string;
+  /** Онлайн ли собеседник */
+  status?: ReactNode;
   preview: string;
   unread: number;
   avatar: ReactNode;
@@ -107,6 +110,7 @@ export function ChatRow({
       {avatar}
       <span style={styles.info}>
         <strong>{title}</strong>
+        {status}
         <small style={styles.preview}>{preview}</small>
       </span>
       {unread > 0 && <span style={styles.badge}>{unread}</span>}

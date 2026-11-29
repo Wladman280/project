@@ -10,6 +10,7 @@ import {
 } from "react";
 import { supabase } from "./supabase";
 import Avatar, { teacherSitePhoto } from "./Avatar";
+import { usePresenceHeartbeat } from "./presence";
 
 // Видеозвонок один на один. Видео и звук идут напрямую между устройствами,
 // через таблицу call_signals передаются только служебные сигналы
@@ -145,7 +146,7 @@ class Calls {
   session: Session | null = null;
   /** Чем закончился последний звонок */
   note = "";
-  private device = uuid();
+  readonly device = uuid();
   private seen = new Set<number>();
   private closed = new Set<string>();
   private incoming: Promise<unknown> = Promise.resolve();
@@ -763,6 +764,13 @@ export function CallProvider({
   );
 
   useEffect(() => calls.listen(), [calls]);
+
+  // Занят: звонит сам или разговаривает. Входящий без ответа не считается
+  usePresenceHeartbeat(
+    userId,
+    calls.device,
+    () => calls.session !== null && calls.session.phase !== "incoming"
+  );
 
   return (
     <CallContext.Provider value={calls}>

@@ -49,7 +49,7 @@ export default function Chat({
   /** Имена участников общего чата по их id */
   names?: Record<string, string>;
   /** Вторая строка в шапке */
-  subtitle?: string;
+  subtitle?: ReactNode;
   userId: string;
   /** false, когда чат скрыт на другой вкладке */
   visible?: boolean;

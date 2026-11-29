@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase } from "./supabase";
 import Avatar from "./Avatar";
 import { isPhone, styles } from "./AddStudent";
+import { PresenceBadge, usePresence } from "./presence";
 
 type Student = {
   id: string;
@@ -111,6 +112,7 @@ export default function Students({
   const [editing, setEditing] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const presence = usePresence(active);
 
   const load = useCallback(async () => {
     const [profiles, contacts] = await Promise.all([
@@ -177,6 +179,7 @@ export default function Students({
               />
               <div style={styles.info}>
                 <strong>{name}</strong>
+                <PresenceBadge people={presence} userId={student.id} />
                 <div style={styles.contact}>{student.email || "email —"}</div>
                 <div style={styles.contact}>
                   {student.phone ? (
