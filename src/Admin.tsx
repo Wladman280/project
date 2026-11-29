@@ -6,6 +6,7 @@ import { CallProvider } from "./Call";
 import Students from "./Students";
 import Registration from "./Registration";
 import Traffic from "./Traffic";
+import StudentArrivals from "./arrivals";
 import { AvatarUpload, teacherSitePhoto } from "./Avatar";
 
 type Review = {
@@ -358,6 +359,7 @@ export default function Admin() {
           <button style={styles.secondary} onClick={logout}>
             Выйти
           </button>
+          <StudentArrivals />
 
           <nav style={styles.tabs} aria-label="Разделы панели">
             {TABS.map((item) => (

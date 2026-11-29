@@ -24,6 +24,55 @@ const merge = (a: Message[], b: Message[]) =>
     (x, y) => x.id - y.id
   );
 
+/** Как часто проверяем, кто прочитал общий чат */
+const READS_TIME = 5000;
+
+type GroupRead = { user_id: string; last_read_id: number };
+
+/**
+ * Кто до какого сообщения дочитал общий чат. Список получает только учитель.
+ * База: 11_read_receipts.sql, без неё отметок в общем чате нет
+ */
+function useGroupReads(groupId: number | undefined, enabled: boolean) {
+  const [reads, setReads] = useState<GroupRead[]>([]);
+
+  useEffect(() => {
+    if (groupId === undefined || !enabled) return;
+    let active = true;
+    let latest = 0;
+
+    const load = async () => {
+      if (document.hidden) return;
+      const request = ++latest;
+      const { data, error } = await supabase.rpc("group_reads", {
+        p_chat: groupId,
+      });
+      if (!active || request !== latest) return;
+
+      setReads(
+        error
+          ? []
+          : ((data ?? []) as GroupRead[]).map((r) => ({
+              user_id: r.user_id,
+              last_read_id: Number(r.last_read_id),
+            }))
+      );
+    };
+
+    load();
+    const timer = window.setInterval(load, READS_TIME);
+    document.addEventListener("visibilitychange", load);
+
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", load);
+    };
+  }, [groupId, enabled]);
+
+  return reads;
+}
+
 /**
  * Переписка на весь экран. Личный диалог: studentId (чей диалог),
  * общий чат: groupId. userId: кто сейчас пишет
@@ -363,6 +412,27 @@ export default function Chat({
   };
 
   const teacherIsMe = userId === teacherId;
+  const reads = useGroupReads(groupId, teacherIsMe && visible);
+
+  // Отметка под сообщением учителя. Ученикам не показывается
+  const receipt = (m: Message) => {
+    if (!teacherIsMe || m.sender_id !== userId) return null;
+    const unread = { read: false, text: "✓ не прочитано" };
+    if (!isGroup) {
+      return m.read_at ? { read: true, text: "✓✓ прочитано" } : unread;
+    }
+    if (!reads.length) return null;
+    const readers = reads.filter((r) => r.last_read_id >= m.id);
+    if (!readers.length) return unread;
+    return {
+      read: true,
+      text:
+        readers.length === reads.length
+          ? "✓✓ прочитали все"
+          : "✓✓ прочитали: " +
+            readers.map((r) => names[r.user_id] || "Участник").join(", "),
+    };
+  };
 
   const remove = async (id: number) => {
     setMenu(null);
@@ -444,6 +514,7 @@ export default function Chat({
           )}
           {messages.map((m) => {
             const mine = m.sender_id === userId;
+            const mark = receipt(m);
             const name = mine
               ? teacherIsMe
                 ? "Учитель"
@@ -486,6 +557,11 @@ export default function Chat({
                         minute: "2-digit",
                       })}
                     </small>
+                    {mark && (
+                      <small style={mark.read ? styles.read : styles.time}>
+                        {mark.text}
+                      </small>
+                    )}
                   </div>
                   {teacherIsMe && (
                     <button
@@ -692,6 +768,14 @@ const styles = {
     marginTop: 3,
     fontSize: 11,
     opacity: 0.7,
+    textAlign: "right" as const,
+  },
+  // Тёмно-синий хорошо виден на золотом фоне своих сообщений
+  read: {
+    display: "block",
+    fontSize: 11,
+    fontWeight: 700,
+    color: "#0a4a8f",
     textAlign: "right" as const,
   },
   more: {

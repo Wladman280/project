@@ -101,6 +101,9 @@ export function usePresenceHeartbeat(
   }, [busy]);
 }
 
+/** Событие «кто-то зашёл»: статусы на экране обновляются сразу */
+export const PRESENCE_CHANGED = "presence-changed";
+
 /** Статусы собеседников. enabled: показываются ли они сейчас на экране */
 export function usePresence(enabled: boolean): People {
   const [people, setPeople] = useState<People>(null);
@@ -143,11 +146,13 @@ export function usePresence(enabled: boolean): People {
     load();
     const timer = window.setInterval(load, LOAD_TIME);
     document.addEventListener("visibilitychange", load);
+    window.addEventListener(PRESENCE_CHANGED, load);
 
     return () => {
       active = false;
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", load);
+      window.removeEventListener(PRESENCE_CHANGED, load);
     };
   }, [enabled]);
 

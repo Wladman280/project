@@ -25,6 +25,7 @@ type LastMessage = {
   sender_id: string;
   body: string;
   created_at: string;
+  read_at: string | null;
 };
 
 const studentName = (s: Student) =>
@@ -141,7 +142,7 @@ export default function TeacherChats({
         .neq("sender_id", teacherId),
       supabase
         .from("messages")
-        .select("student_id, sender_id, body, created_at")
+        .select("student_id, sender_id, body, created_at, read_at")
         .order("id", { ascending: false })
         .limit(500),
     ]);
@@ -419,8 +420,9 @@ export default function TeacherChats({
                     <PresenceBadge people={presence} userId={student.id} />
                     <small style={styles.preview}>
                       {message
-                        ? (message.sender_id === teacherId ? "Вы: " : "") +
-                          message.body
+                        ? (message.sender_id === teacherId
+                            ? (message.read_at ? "✓✓ " : "✓ ") + "Вы: "
+                            : "") + message.body
                         : "Сообщений пока нет"}
                     </small>
                   </span>

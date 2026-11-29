@@ -894,6 +894,15 @@ export function CallProvider({
   );
 }
 
+/** Проверка «идёт ли свой звонок», чтобы сигналы не мешали уроку */
+export function useCallCheck() {
+  const calls = useContext(CallContext);
+  return () => {
+    const session = calls?.session;
+    return Boolean(session) && session?.phase !== "incoming";
+  };
+}
+
 /** Кнопка видеозвонка в шапке личного чата */
 export function CallButton({
   studentId,
