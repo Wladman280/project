@@ -10,7 +10,6 @@ import {
 } from "react";
 import { supabase } from "./supabase";
 import Avatar, { teacherSitePhoto } from "./Avatar";
-import { usePresence } from "./Presence";
 
 // Видеозвонок один на один. Видео и звук идут напрямую между устройствами,
 // через таблицу call_signals передаются только служебные сигналы
@@ -762,10 +761,6 @@ export function CallProvider({
     () => new Calls(userId, isTeacher, () => setVersion((v) => v + 1)),
     [userId, isTeacher]
   );
-  // Publish online presence from the same authenticated cabinet session.
-  const callPhase = calls.session?.phase;
-  const isBusy = isTeacher && (callPhase === "connecting" || callPhase === "active");
-  usePresence(userId, isTeacher ? "teacher" : "student", isBusy, true);
 
   useEffect(() => calls.listen(), [calls]);
 
