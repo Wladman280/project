@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import TeacherChats from "./TeacherChats";
+import { CallProvider } from "./Call";
 import Students from "./Students";
 import Registration from "./Registration";
 import { AvatarUpload, teacherSitePhoto } from "./Avatar";
@@ -347,182 +348,184 @@ export default function Admin() {
   }
 
   return (
-    <main style={styles.page}>
-      <section style={styles.panel}>
-        <h1 style={styles.title}>Панель учителя</h1>
-        <p>Администратор: {user.email}</p>
-        <button style={styles.secondary} onClick={logout}>
-          Выйти
-        </button>
-
-        <nav style={styles.tabs} aria-label="Разделы панели">
-          {TABS.map((item) => (
-            <button
-              type="button"
-              key={item.id}
-              style={tab === item.id ? styles.tabActive : styles.tab}
-              aria-current={tab === item.id ? "page" : undefined}
-              onClick={() => openTab(item.id)}
-            >
-              {item.label}
-              {item.id === "chats" && unread > 0 && (
-                <span style={styles.badge}>{unread}</span>
-              )}
-            </button>
-          ))}
-        </nav>
-
-        {/* Разделы только скрываются, поэтому набранный текст не теряется */}
-        <div hidden={tab !== "chats"}>
-          <TeacherChats
-            key={user.id}
-            teacherId={user.id}
-            active={tab === "chats"}
-            onUnread={setUnread}
-          />
-        </div>
-
-        <div hidden={tab !== "students"}>
-          <Students
-            key={user.id}
-            teacherId={user.id}
-            active={tab === "students"}
-          />
-        </div>
-
-        <div hidden={tab !== "register"}>
-          <Registration
-            key={user.id}
-            teacherId={user.id}
-            active={tab === "register"}
-          />
-        </div>
-
-        <div hidden={tab !== "photo"}>
-          <h2>Фото преподавателя</h2>
-          {teacherCropFile && (
-  <PhotoCropper
-    file={teacherCropFile}
-    onCancel={() => setTeacherCropFile(null)}
-    onSave={(cropped) => {
-      setTeacherPhoto(cropped);
-      setTeacherPreview(URL.createObjectURL(cropped));
-      setTeacherCropFile(null);
-    }}
-  />
-)}
-
-          {teacherCurrentUrl && (
-            <img
-              src={teacherPreview || teacherCurrentUrl}
-              alt="Фото преподавателя"
-              style={styles.teacherPhoto}
-            />
-          )}
-
-          <label>
-  Выбрать новую фотографию
-  <input
-    style={styles.input}
-    type="file"
-    accept="image/*"
-    onChange={(e) => {
-  const file = e.target.files?.[0] ?? null;
-  setTeacherCropFile(file);
-  setTeacherPhoto(null);
-  setTeacherPreview("");
-}}
-  />
-</label>
-
-          <button
-            style={styles.button}
-            onClick={saveTeacherPhoto}
-            disabled={busy || !teacherPhoto}
-          >
-            {busy ? "Загружаем..." : "Сохранить фото преподавателя"}
+    <CallProvider userId={user.id} isTeacher>
+      <main style={styles.page}>
+        <section style={styles.panel}>
+          <h1 style={styles.title}>Панель учителя</h1>
+          <p>Администратор: {user.email}</p>
+          <button style={styles.secondary} onClick={logout}>
+            Выйти
           </button>
 
-          {photoMessage && <p>{photoMessage}</p>}
+          <nav style={styles.tabs} aria-label="Разделы панели">
+            {TABS.map((item) => (
+              <button
+                type="button"
+                key={item.id}
+                style={tab === item.id ? styles.tabActive : styles.tab}
+                aria-current={tab === item.id ? "page" : undefined}
+                onClick={() => openTab(item.id)}
+              >
+                {item.label}
+                {item.id === "chats" && unread > 0 && (
+                  <span style={styles.badge}>{unread}</span>
+                )}
+              </button>
+            ))}
+          </nav>
 
-          <h2 style={{ marginTop: 32 }}>Аватар в чате</h2>
-          <p>Пока он не выбран, ученики видят фото с главной страницы.</p>
-          <AvatarUpload
-            userId={user.id}
-            name="Учитель"
-            fallback={teacherSitePhoto()}
-          />
-        </div>
+          {/* Разделы только скрываются, поэтому набранный текст не теряется */}
+          <div hidden={tab !== "chats"}>
+            <TeacherChats
+              key={user.id}
+              teacherId={user.id}
+              active={tab === "chats"}
+              onUnread={setUnread}
+            />
+          </div>
 
-        <div hidden={tab !== "reviews"}>
-          <h2>{editingId ? "Редактировать отзыв" : "Добавить отзыв"}</h2>
+          <div hidden={tab !== "students"}>
+            <Students
+              key={user.id}
+              teacherId={user.id}
+              active={tab === "students"}
+            />
+          </div>
 
-          <form onSubmit={saveReview}>
-            <input
-              style={styles.input}
-              placeholder="Имя ученика"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
+          <div hidden={tab !== "register"}>
+            <Registration
+              key={user.id}
+              teacherId={user.id}
+              active={tab === "register"}
             />
-            <input
-              style={styles.input}
-              placeholder="Категория"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-            />
-            <textarea
-              style={{ ...styles.input, minHeight: 140 }}
-              placeholder="Текст отзыва"
-              value={reviewText}
-              onChange={(e) => setReviewText(e.target.value)}
-              required
-            />
-            {currentPhoto && <p>Текущее фото: {currentPhoto}</p>}
+          </div>
+
+          <div hidden={tab !== "photo"}>
+            <h2>Фото преподавателя</h2>
+            {teacherCropFile && (
+    <PhotoCropper
+      file={teacherCropFile}
+      onCancel={() => setTeacherCropFile(null)}
+      onSave={(cropped) => {
+        setTeacherPhoto(cropped);
+        setTeacherPreview(URL.createObjectURL(cropped));
+        setTeacherCropFile(null);
+      }}
+    />
+  )}
+
+            {teacherCurrentUrl && (
+              <img
+                src={teacherPreview || teacherCurrentUrl}
+                alt="Фото преподавателя"
+                style={styles.teacherPhoto}
+              />
+            )}
+
             <label>
-              Фото ученика
+    Выбрать новую фотографию
+    <input
+      style={styles.input}
+      type="file"
+      accept="image/*"
+      onChange={(e) => {
+    const file = e.target.files?.[0] ?? null;
+    setTeacherCropFile(file);
+    setTeacherPhoto(null);
+    setTeacherPreview("");
+  }}
+    />
+  </label>
+
+            <button
+              style={styles.button}
+              onClick={saveTeacherPhoto}
+              disabled={busy || !teacherPhoto}
+            >
+              {busy ? "Загружаем..." : "Сохранить фото преподавателя"}
+            </button>
+
+            {photoMessage && <p>{photoMessage}</p>}
+
+            <h2 style={{ marginTop: 32 }}>Аватар в чате</h2>
+            <p>Пока он не выбран, ученики видят фото с главной страницы.</p>
+            <AvatarUpload
+              userId={user.id}
+              name="Учитель"
+              fallback={teacherSitePhoto()}
+            />
+          </div>
+
+          <div hidden={tab !== "reviews"}>
+            <h2>{editingId ? "Редактировать отзыв" : "Добавить отзыв"}</h2>
+
+            <form onSubmit={saveReview}>
               <input
                 style={styles.input}
-                type="file"
-                accept="image/*"
-                onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+                placeholder="Имя ученика"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
               />
-            </label>
-            <button style={styles.button} disabled={busy}>
-              {busy ? "Сохраняем..." : "Сохранить отзыв"}
-            </button>
-            {editingId && (
-              <button type="button" style={styles.secondary} onClick={resetForm}>
-                Отмена
+              <input
+                style={styles.input}
+                placeholder="Категория"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+              />
+              <textarea
+                style={{ ...styles.input, minHeight: 140 }}
+                placeholder="Текст отзыва"
+                value={reviewText}
+                onChange={(e) => setReviewText(e.target.value)}
+                required
+              />
+              {currentPhoto && <p>Текущее фото: {currentPhoto}</p>}
+              <label>
+                Фото ученика
+                <input
+                  style={styles.input}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+                />
+              </label>
+              <button style={styles.button} disabled={busy}>
+                {busy ? "Сохраняем..." : "Сохранить отзыв"}
               </button>
-            )}
-          </form>
+              {editingId && (
+                <button type="button" style={styles.secondary} onClick={resetForm}>
+                  Отмена
+                </button>
+              )}
+            </form>
 
-          {message && <p>{message}</p>}
+            {message && <p>{message}</p>}
 
-          <h2>Все отзывы ({reviews.length})</h2>
-          {reviews.map((review) => (
-            <article key={review.id} style={styles.review}>
-              <strong>{review.name}</strong>
-              <p>{review.text.slice(0, 130)}...</p>
-              <p>{review.published ? "Опубликован" : "Скрыт"}</p>
-              <button style={styles.secondary} onClick={() => editReview(review)}>
-                Редактировать
-              </button>
-              <button
-                style={styles.secondary}
-                onClick={() => togglePublished(review)}
-              >
-                {review.published ? "Скрыть" : "Опубликовать"}
-              </button>
-              <button style={styles.danger} onClick={() => deleteReview(review)}>
-                Удалить
-              </button>
-            </article>
-          ))}
-        </div>
-      </section>
-    </main>
+            <h2>Все отзывы ({reviews.length})</h2>
+            {reviews.map((review) => (
+              <article key={review.id} style={styles.review}>
+                <strong>{review.name}</strong>
+                <p>{review.text.slice(0, 130)}...</p>
+                <p>{review.published ? "Опубликован" : "Скрыт"}</p>
+                <button style={styles.secondary} onClick={() => editReview(review)}>
+                  Редактировать
+                </button>
+                <button
+                  style={styles.secondary}
+                  onClick={() => togglePublished(review)}
+                >
+                  {review.published ? "Скрыть" : "Опубликовать"}
+                </button>
+                <button style={styles.danger} onClick={() => deleteReview(review)}>
+                  Удалить
+                </button>
+              </article>
+            ))}
+          </div>
+        </section>
+      </main>
+    </CallProvider>
   );
 }
 

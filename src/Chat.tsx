@@ -612,8 +612,8 @@ const styles = {
   header: {
     display: "flex",
     alignItems: "center",
-    gap: 10,
-    padding: "8px 12px",
+    gap: 8,
+    padding: "8px 10px",
     paddingTop: "max(8px, env(safe-area-inset-top))",
     background: "var(--panel)",
     borderBottom: "1px solid var(--line)",

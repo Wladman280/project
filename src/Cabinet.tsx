@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import StudentChats from "./StudentChats";
+import { CallProvider } from "./Call";
 import { AvatarUpload } from "./Avatar";
 
 const TABS = [
@@ -179,7 +180,7 @@ export default function Cabinet({
       )}
 
       {status === "student" && (
-        <>
+        <CallProvider userId={user.id} isTeacher={false}>
           <h1 style={styles.title}>Здравствуйте{savedName ? `, ${savedName}` : ""}!</h1>
 
           {/* Имя задаётся один раз, после этого форма не нужна */}
@@ -288,7 +289,7 @@ export default function Cabinet({
             </form>
             {passwordMessage && <p role="status">{passwordMessage}</p>}
           </div>
-        </>
+        </CallProvider>
       )}
 
       {message && <p role="status">{message}</p>}

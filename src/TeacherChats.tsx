@@ -8,6 +8,7 @@ import {
 import { supabase } from "./supabase";
 import Chat from "./Chat";
 import Avatar from "./Avatar";
+import { CallButton } from "./Call";
 import {
   CreateGroup,
   GroupChat,
@@ -297,6 +298,11 @@ export default function TeacherChats({
           }}
           action={
             <>
+              <CallButton
+                studentId={current.id}
+                peerId={current.id}
+                name={studentName(current)}
+              />
               <button
                 type="button"
                 style={styles.headerButton}
@@ -310,9 +316,25 @@ export default function TeacherChats({
               <button
                 type="button"
                 style={styles.headerButton}
+                aria-label="Добавить участника"
+                title="Добавить участника"
                 onClick={() => setPanel(panel === "group" ? null : "group")}
               >
-                + Участник
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  style={{ display: "block" }}
+                >
+                  <path
+                    d="M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M19 8v6M16 11h6"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </svg>
               </button>
             </>
           }
@@ -439,7 +461,9 @@ const styles = {
   section: { margin: "16px 0 8px", fontSize: 16 },
   headerButton: {
     flexShrink: 0,
-    padding: "8px 10px",
+    minWidth: 38,
+    height: 36,
+    padding: "0 9px",
     fontSize: 13,
     color: "inherit",
     background: "transparent",

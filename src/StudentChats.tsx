@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Chat from "./Chat";
 import Avatar, { teacherSitePhoto } from "./Avatar";
+import { CallButton } from "./Call";
 import { ChatRow, GroupChat, GroupRow, useGroups } from "./Groups";
 
 /** Чаты ученика: личный с учителем и общие */
@@ -96,6 +97,9 @@ export default function StudentChats({
           teacherId={teacherId}
           myName={myName}
           onBack={back}
+          action={
+            <CallButton studentId={userId} peerId={teacherId} name="Учитель" />
+          }
         />
       </div>
 
