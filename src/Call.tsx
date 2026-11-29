@@ -762,9 +762,10 @@ export function CallProvider({
     () => new Calls(userId, isTeacher, () => setVersion((v) => v + 1)),
     [userId, isTeacher]
   );
-
-  // Учитель публикует "занят" при любой активной сессии звонка.
-  usePresence(userId, isTeacher ? "teacher" : "student", isTeacher && Boolean(calls.session));
+  // Publish online presence from the same authenticated cabinet session.
+  const callPhase = calls.session?.phase;
+  const isBusy = isTeacher && (callPhase === "connecting" || callPhase === "active");
+  usePresence(userId, isTeacher ? "teacher" : "student", isBusy, true);
 
   useEffect(() => calls.listen(), [calls]);
 

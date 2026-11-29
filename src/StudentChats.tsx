@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Chat from "./Chat";
 import Avatar, { teacherSitePhoto } from "./Avatar";
+import { usePresence } from "./Presence";
 import { CallButton } from "./Call";
 import { ChatRow, GroupChat, GroupRow, useGroups } from "./Groups";
 
@@ -52,6 +53,7 @@ export default function StudentChats({
   }, [groups.length, reload, onExit]);
 
   const current = groups.find((g) => g.id === open);
+  const presence = usePresence(undefined, undefined, false, false);
 
   return (
     <div>
@@ -62,7 +64,7 @@ export default function StudentChats({
         <div style={styles.list}>
           <ChatRow
             title="Учитель"
-            preview="Личный чат"
+            preview={presence.statusOf(teacherId, "teacher") === "busy" ? "Занят звонком" : presence.statusOf(teacherId, "teacher") === "online" ? "Онлайн" : presence.lastSeenOf(teacherId) ? "Офлайн · " + new Date(presence.lastSeenOf(teacherId)!).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" }) : "Личный чат"}
             unread={personal}
             avatar={
               <Avatar

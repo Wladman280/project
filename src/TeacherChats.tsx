@@ -8,8 +8,8 @@ import {
 import { supabase } from "./supabase";
 import Chat from "./Chat";
 import Avatar from "./Avatar";
-import { usePresence, PresenceBadge } from "./Presence";
 import { CallButton } from "./Call";
+import { PresenceBadge, usePresence } from "./Presence";
 import {
   CreateGroup,
   GroupChat,
@@ -109,7 +109,6 @@ export default function TeacherChats({
   onUnread: (count: number) => void;
 }) {
   const [students, setStudents] = useState<Student[]>([]);
-  const { users, statusOf } = usePresence(teacherId, "teacher", false, false);
   const [unread, setUnread] = useState<Record<string, number>>({});
   const [last, setLast] = useState<Record<string, LastMessage>>({});
   const [selected, setSelected] = useState<string | null>(null);
@@ -124,6 +123,7 @@ export default function TeacherChats({
   } = useGroups();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const presence = usePresence(undefined, undefined, false, false);
   const requestRef = useRef(0);
 
   const load = useCallback(async () => {
@@ -415,7 +415,7 @@ export default function TeacherChats({
                   />
                   <span style={styles.info}>
                     <strong>{studentName(student)}</strong>
-                    <PresenceBadge status={statusOf(student.id, "student")} />
+                    <PresenceBadge status={presence.statusOf(student.id, "student")} lastSeen={presence.lastSeenOf(student.id)} showLastSeen />
                     <small style={styles.preview}>
                       {message
                         ? (message.sender_id === teacherId ? "Вы: " : "") +

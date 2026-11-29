@@ -47,3 +47,31 @@
   .nav-cta { padding: 10px; font-size: 11px; white-space: nowrap; }
   .nav-cta span { margin-left: 6px; }
 }
+
+/* Presence badges: compact status indicators in student/chat rows */
+.presence-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  width: fit-content;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.35;
+  margin-top: 3px;
+}
+.presence-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+.presence-online { color: #16803c; }
+.presence-online .presence-dot { background: #22c55e; }
+.presence-busy { color: #b45309; }
+.presence-busy .presence-dot { background: #f59e0b; }
+.presence-offline { color: #64748b; }
+.presence-offline .presence-dot { background: #94a3b8; }
+.presence-lastseen { flex-basis: 100%; margin-left: 14px; font-size: 11px; color: #7b8797; }
