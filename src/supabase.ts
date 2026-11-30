@@ -1,7 +1,6 @@
 
 import { createClient } from "@supabase/supabase-js";
-
-export const SUPABASE_URL = "https://supabase-proxy.enzonic.dev";
+export const SUPABASE_URL = "https://supabase-proxy-d449f5e6.enzonic.dev";
 
 export const SUPABASE_KEY = "ТВОЙ_ПРЕЖНИЙ_ПУБЛИЧНЫЙ_КЛЮЧ";
 
