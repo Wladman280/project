@@ -7,7 +7,7 @@ import Students from "./Students";
 import Registration from "./Registration";
 import Traffic from "./Traffic";
 import StudentArrivals from "./arrivals";
-import PushSettings from "./push";
+import PushSettings, { AppBadge } from "./push";
 import { AvatarUpload, teacherSitePhoto } from "./Avatar";
 
 type Review = {
@@ -362,6 +362,7 @@ export default function Admin() {
           </button>
           <StudentArrivals />
           <PushSettings />
+          <AppBadge count={unread} />
 
           <nav style={styles.tabs} aria-label="Разделы панели">
             {TABS.map((item) => (

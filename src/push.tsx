@@ -44,7 +44,43 @@ const decode = (text: string) =>
     (c) => c.charCodeAt(0)
   );
 
+/**
+ * Красный кружок с числом на значке сайта. Число сохраняется там же,
+ * где его читает public/sw.js, чтобы продолжить счёт при закрытом сайте
+ */
+const setBadge = async (count: number) => {
+  const badge = navigator as Navigator & {
+    setAppBadge?: (count: number) => Promise<void>;
+    clearAppBadge?: () => Promise<void>;
+  };
+  const done = count ? badge.setAppBadge?.(count) : badge.clearAppBadge?.();
+  // Без разрешения на уведомления кружка не будет, это не ошибка
+  done?.catch(() => {});
+  try {
+    const cache = await caches.open("badge");
+    await cache.put("badge-count", new Response(String(count)));
+  } catch {
+    // Тогда счёт при закрытом сайте начнётся с нуля
+  }
+};
+
+/** Показывает на значке число непрочитанных сообщений */
+export function AppBadge({ count }: { count: number }) {
+  useEffect(() => {
+    // В свёрнутом виде кружком управляет sw.js, иначе счёт удвоится
+    const show = () => {
+      if (document.visibilityState === "visible") setBadge(count);
+    };
+    show();
+    document.addEventListener("visibilitychange", show);
+    return () => document.removeEventListener("visibilitychange", show);
+  }, [count]);
+
+  return null;
+}
+
 const dropDevice = async () => {
+  await setBadge(0);
   const registration = await navigator.serviceWorker?.getRegistration();
   const subscription = await registration?.pushManager?.getSubscription();
   await subscription?.unsubscribe();
