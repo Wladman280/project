@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { supabase, SUPABASE_KEY, SUPABASE_URL } from "./supabase";
+import { supabase, SUPABASE_KEY, SUPABASE_URL, proxyFetch } from "./supabase";
 
 // Статусы «онлайн / офлайн / занят». База: 09_presence.sql
 
@@ -42,7 +42,7 @@ export function usePresenceHeartbeat(
       if (!token) return;
       shown = state !== "offline";
       // keepalive: запрос дойдёт, даже если вкладку в этот момент закрывают
-      fetch(`${SUPABASE_URL}/rest/v1/rpc/presence_ping`, {
+      proxyFetch(`${SUPABASE_URL}/rest/v1/rpc/presence_ping`, {
         method: "POST",
         keepalive: true,
         headers: {

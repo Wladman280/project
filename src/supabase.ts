@@ -1,55 +1,41 @@
 import { createClient } from "@supabase/supabase-js";
 
-// Production proxy hosted on Enzonic.
-export const SUPABASE_URL =
-  "https://supabase-proxy-d449f5e6.enzonic.dev";
+// НАСТОЯЩИЙ адрес Supabase. Оставляем его в createClient, чтобы:
+//  - Realtime (WebSocket) и getPublicUrl() строились от настоящего адреса,
+//  - в кастомном fetch видеть исходный путь /auth/v1/..., /rest/v1/... .
+export const SUPABASE_URL = "https://omkwugadkrgeojxppcwl.supabase.co";
 
-// Supabase publishable key.
-export const SUPABASE_KEY =
-  "sb_publishable_GW4HzjgvIdtI_r1LZKk1cw_b7AoHL15";
+// Адрес прокси (serverless-функция на Enzonic).
+export const PROXY_URL = "https://supabase-proxy-d449f5e6.enzonic.dev";
 
-export const supabase = createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY,
-  {
-    global: {
-      fetch: async (input, init) => {
-        // Normalize string, URL, and Request inputs.
-        const originalRequest = new Request(input, init);
-        const originalUrl = new URL(originalRequest.url);
+export const SUPABASE_KEY = "sb_publishable_GW4HzjgvIdtI_r1LZKk1cw_b7AoHL15";
 
-        // Preserve the original Supabase path and query string.
-        const originalPath =
-          originalUrl.pathname + originalUrl.search;
+/** Переписывает запрос к Supabase в запрос к прокси. */
+export const proxyFetch: typeof fetch = async (input, init) => {
+  const request = new Request(input, init);
+  const url = new URL(request.url);
 
-        const proxyUrl = new URL("/api/proxy", SUPABASE_URL);
-        proxyUrl.searchParams.set("path", originalPath);
+  // Не наш хост (например, чужой URL) — отправляем как есть.
+  if (url.origin !== SUPABASE_URL) return fetch(request);
 
-        // Buffer the body before uploading. This avoids browser
-        // errors when streaming request bodies through another Request.
-        let body: ArrayBuffer | undefined;
+  const proxyUrl = new URL("/api/proxy", PROXY_URL);
+  proxyUrl.searchParams.set("path", url.pathname + url.search);
 
-        if (
-          originalRequest.method !== "GET" &&
-          originalRequest.method !== "HEAD"
-        ) {
-          body = await originalRequest.arrayBuffer();
-        }
+  const hasBody = request.method !== "GET" && request.method !== "HEAD";
+  const body = hasBody ? await request.arrayBuffer() : undefined;
 
-        return fetch(proxyUrl.toString(), {
-          method: originalRequest.method,
-          headers: new Headers(originalRequest.headers),
-          body,
-          credentials: originalRequest.credentials,
-          cache: originalRequest.cache,
-          redirect: originalRequest.redirect,
-          referrerPolicy: originalRequest.referrerPolicy,
-          integrity: originalRequest.integrity,
-          keepalive: originalRequest.keepalive,
-          signal: originalRequest.signal,
-          mode: "cors",
-        });
-      },
-    },
-  }
-);
+  return fetch(proxyUrl.toString(), {
+    method: request.method,
+    headers: request.headers,
+    body,
+    keepalive: request.keepalive,
+    signal: request.signal,
+    mode: "cors",
+    // Куки на прокси не нужны: авторизация идёт заголовком Authorization.
+    credentials: "omit",
+  });
+};
+
+export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
+  global: { fetch: proxyFetch },
+});
