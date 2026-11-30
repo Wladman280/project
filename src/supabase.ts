@@ -14,7 +14,7 @@ export const supabase = createClient(
   {
     global: {
       fetch: async (input, init) => {
-        // Support URL, string, and Request inputs from supabase-js.
+        // Normalize string, URL, and Request inputs.
         const originalRequest = new Request(input, init);
         const originalUrl = new URL(originalRequest.url);
 
@@ -25,13 +25,30 @@ export const supabase = createClient(
         const proxyUrl = new URL("/api/proxy", SUPABASE_URL);
         proxyUrl.searchParams.set("path", originalPath);
 
-        // Preserve method, headers, body, and other Request options.
-        const proxyRequest = new Request(
-          proxyUrl.toString(),
-          originalRequest
-        );
+        // Buffer the body before uploading. This avoids browser
+        // errors when streaming request bodies through another Request.
+        let body: ArrayBuffer | undefined;
 
-        return fetch(proxyRequest);
+        if (
+          originalRequest.method !== "GET" &&
+          originalRequest.method !== "HEAD"
+        ) {
+          body = await originalRequest.arrayBuffer();
+        }
+
+        return fetch(proxyUrl.toString(), {
+          method: originalRequest.method,
+          headers: new Headers(originalRequest.headers),
+          body,
+          credentials: originalRequest.credentials,
+          cache: originalRequest.cache,
+          redirect: originalRequest.redirect,
+          referrerPolicy: originalRequest.referrerPolicy,
+          integrity: originalRequest.integrity,
+          keepalive: originalRequest.keepalive,
+          signal: originalRequest.signal,
+          mode: "cors",
+        });
       },
     },
   }
