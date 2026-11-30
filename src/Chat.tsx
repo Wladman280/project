@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { supabase } from "./supabase";
+import { notify } from "./push";
 import Avatar, { teacherSitePhoto } from "./Avatar";
 
 type Message = {
@@ -405,6 +406,7 @@ export default function Chat({
       setSendError("Сообщение не отправлено: " + error.message);
     } else {
       addedRef.current.push(data as Message);
+      notify({ kind: isGroup ? "group" : "message", id: (data as Message).id });
       setMessages((old) => merge(old, [data as Message]));
       setText("");
     }

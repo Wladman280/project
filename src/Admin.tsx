@@ -7,6 +7,7 @@ import Students from "./Students";
 import Registration from "./Registration";
 import Traffic from "./Traffic";
 import StudentArrivals from "./arrivals";
+import PushSettings from "./push";
 import { AvatarUpload, teacherSitePhoto } from "./Avatar";
 
 type Review = {
@@ -360,6 +361,7 @@ export default function Admin() {
             Выйти
           </button>
           <StudentArrivals />
+          <PushSettings />
 
           <nav style={styles.tabs} aria-label="Разделы панели">
             {TABS.map((item) => (

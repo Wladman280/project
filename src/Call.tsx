@@ -11,6 +11,7 @@ import {
 import { supabase } from "./supabase";
 import Avatar, { teacherSitePhoto } from "./Avatar";
 import { usePresenceHeartbeat } from "./presence";
+import { notify } from "./push";
 import {
   describePath,
   formatBytes,
@@ -70,7 +71,7 @@ const ICE_SERVERS: RTCIceServer[] = [
   },
 ];
 
-const RING_TIME = 45000;
+const RING_TIME = 90000;
 const CONNECT_TIME = 30000;
 const LOST_TIME = 15000;
 const MISSED_TEXT = "📹 Пропущенный видеозвонок";
@@ -282,6 +283,8 @@ class Calls {
       this.close(s, "Не удалось позвонить: " + error);
       return;
     }
+    // Если сайт собеседника закрыт, ему придёт уведомление
+    notify({ kind: "call", callId: s.id });
     this.wait(s, RING_TIME, () => {
       this.send(s, "hangup", { reason: "cancel" });
       this.missed(s);
@@ -818,7 +821,12 @@ class Calls {
     supabase
       .from("messages")
       .insert({ student_id: s.studentId, body: MISSED_TEXT })
-      .then(() => {});
+      .select("id")
+      .single()
+      .then(({ data }) => {
+        const id = (data as { id?: number } | null)?.id;
+        if (id) notify({ kind: "message", id });
+      });
   }
 
   private wait(s: Session, time: number, then: () => void) {

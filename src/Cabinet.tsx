@@ -4,6 +4,7 @@ import { supabase } from "./supabase";
 import StudentChats from "./StudentChats";
 import { CallProvider } from "./Call";
 import { AvatarUpload } from "./Avatar";
+import PushSettings from "./push";
 
 const TABS = [
   { id: "chat", label: "Чат" },
@@ -208,6 +209,8 @@ export default function Cabinet({
               </form>
             </>
           )}
+
+          <PushSettings />
 
           <nav style={styles.tabs} aria-label="Разделы кабинета">
             {TABS.map((item) => (
