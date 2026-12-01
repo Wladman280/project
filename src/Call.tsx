@@ -43,6 +43,17 @@ const OWN_USER = "dsstudio";
 const OWN_PASSWORD = "Nl2LdL3nTKkjkSl8A7akNo8P";
 
 const ICE_SERVERS: RTCIceServer[] = [
+  // Москва (основной)
+  { urls: "stun:191.44.62.231:3478" },
+  {
+    urls: [
+      "turn:191.44.62.231:3478",
+      "turn:191.44.62.231:3478?transport=tcp",
+    ],
+    username: OWN_USER,
+    credential: OWN_PASSWORD,
+  },
+  // Амстердам (запасной)
   { urls: "stun:185.147.127.121:3478" },
   {
     urls: [

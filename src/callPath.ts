@@ -13,7 +13,7 @@ export type PathStats = PeerPath & {
 export const PROVIDERS = ["Свой сервер", "ExpressTURN", "Metered"];
 
 export const providerName = (url: string) =>
-  url.includes("185.147.127.121")
+  url.includes("191.44.62.231") || url.includes("185.147.127.121")
     ? "Свой сервер"
     : url.includes("expressturn")
     ? "ExpressTURN"
