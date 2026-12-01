@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -38,6 +38,21 @@ jobs:
         run: |
           ls -la dist
           test -f dist/sitemap.xml && echo "SITEMAP FOUND" || echo "SITEMAP MISSING"
+
+      - name: Build mirror for own server (site at root)
+        run: SITE_BASE=/ npx vite build --outDir dist-mirror
+
+      - name: Publish mirror branch
+        run: |
+          cd dist-mirror
+          # копия не должна конкурировать с основным адресом в поиске
+          printf 'User-agent: *\nDisallow: /\n' > robots.txt
+          git init -q -b mirror
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -qm "mirror build $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" mirror
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
