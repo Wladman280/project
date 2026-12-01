@@ -7,7 +7,6 @@ const DIRECT_URL = "https://omkwugadkrgeojxppcwl.supabase.co";
 const PROXIES = [
   "https://de29.ru", // Москва, свой домен (основной)
   "https://191-44-62-231.sslip.io", // Москва (запасной адрес)
-  "https://185-147-127-121.sslip.io", // Амстердам (запасной)
 ];
 
 // Порядок: сначала прямой адрес, затем прокси.

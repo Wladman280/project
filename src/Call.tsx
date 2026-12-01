@@ -53,16 +53,6 @@ const ICE_SERVERS: RTCIceServer[] = [
     username: OWN_USER,
     credential: OWN_PASSWORD,
   },
-  // Амстердам (запасной)
-  { urls: "stun:185.147.127.121:3478" },
-  {
-    urls: [
-      "turn:185.147.127.121:3478",
-      "turn:185.147.127.121:3478?transport=tcp",
-    ],
-    username: OWN_USER,
-    credential: OWN_PASSWORD,
-  },
   { urls: "stun:stun.cloudflare.com:3478" },
   {
     urls: [
