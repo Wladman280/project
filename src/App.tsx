@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { supabase } from "./supabase";
+import { supabase, SUPABASE_URL } from "./supabase";
 import Admin from "./Admin";
 import Auth from "./Auth";
 
@@ -167,7 +167,7 @@ function Site() {
           <div className="hero-visual">
             <div className="hero-photo">
               <img
-                src="https://omkwugadkrgeojxppcwl.supabase.co/storage/v1/object/public/site-media/teacher/profile.jpg?v=3"
+                src={`${SUPABASE_URL}/storage/v1/object/public/site-media/teacher/profile.jpg?v=3`}
                 alt="Преподаватель немецкого языка"
               />
             </div>
