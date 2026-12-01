@@ -38,7 +38,20 @@ const EXPRESS_PASSWORD = "tngEpcOKF0ScXbpkkIKf26jqfhM=";
 const TURN_USER = "7d34b7487387b95f71bf2b14";
 const TURN_PASSWORD = "RTmXMzUEkGepjOhy";
 
+// Свой сервер (coturn на том же VPS, что и прокси). Первый в списке
+const OWN_USER = "dsstudio";
+const OWN_PASSWORD = "Nl2LdL3nTKkjkSl8A7akNo8P";
+
 const ICE_SERVERS: RTCIceServer[] = [
+  { urls: "stun:185.147.127.121:3478" },
+  {
+    urls: [
+      "turn:185.147.127.121:3478",
+      "turn:185.147.127.121:3478?transport=tcp",
+    ],
+    username: OWN_USER,
+    credential: OWN_PASSWORD,
+  },
   { urls: "stun:stun.cloudflare.com:3478" },
   {
     urls: [

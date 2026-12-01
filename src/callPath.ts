@@ -10,10 +10,12 @@ export type PathStats = PeerPath & {
   pairs: Map<string, number>;
 };
 
-export const PROVIDERS = ["ExpressTURN", "Metered"];
+export const PROVIDERS = ["Свой сервер", "ExpressTURN", "Metered"];
 
 export const providerName = (url: string) =>
-  url.includes("expressturn")
+  url.includes("185.147.127.121")
+    ? "Свой сервер"
+    : url.includes("expressturn")
     ? "ExpressTURN"
     : url.includes("metered")
       ? "Metered"

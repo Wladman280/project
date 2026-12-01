@@ -15,6 +15,7 @@ type Row = Path & {
 
 /** Бесплатные объёмы подключённых сервисов */
 const LIMITS: Record<string, string> = {
+  "Свой сервер": "по тарифу сервера",
   ExpressTURN: "1000 ГБ",
   Metered: "500 МБ",
 };
