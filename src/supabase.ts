@@ -2,13 +2,19 @@ import { createClient } from "@supabase/supabase-js";
 
 const DIRECT_URL = "https://omkwugadkrgeojxppcwl.supabase.co";
 
-// Свой прокси (nginx на сервере). Пропускает все запросы Supabase,
+// Свои прокси (nginx на серверах). Пропускают все запросы Supabase,
 // включая WebSocket (Realtime), поэтому чат и звонки работают как обычно.
-const PROXY_URL = "https://185-147-127-121.sslip.io";
+const PROXIES = [
+  "https://191-44-62-231.sslip.io", // Москва
+  "https://185-147-127-121.sslip.io", // Амстердам (запасной)
+];
+
+// Порядок: сначала прямой адрес, затем прокси.
+const ROUTES = [DIRECT_URL, ...PROXIES];
 
 export const SUPABASE_KEY = "sb_publishable_GW4HzjgvIdtI_r1LZKk1cw_b7AoHL15";
 
-const FLAG = "sb_use_proxy";
+const ROUTE_KEY = "sb_route";
 const GUARD = "sb_switch_guard";
 
 const store = {
@@ -30,12 +36,16 @@ const store = {
   },
 };
 
-// Какой адрес использовать, запоминается в браузере.
+// Какой адрес использовать, запоминается в браузере (номер в списке ROUTES).
 // По умолчанию — прямой. Если он не открывается, переключаемся на прокси.
-const useProxy = store.get("local", FLAG) === "1";
+const savedRoute = Number(store.get("local", ROUTE_KEY));
+const routeIndex =
+  Number.isInteger(savedRoute) && savedRoute >= 0 && savedRoute < ROUTES.length
+    ? savedRoute
+    : 0;
 
-/** Адрес, на котором сейчас работает сайт (прямой или прокси). */
-export const SUPABASE_URL = useProxy ? PROXY_URL : DIRECT_URL;
+/** Адрес, на котором сейчас работает сайт (прямой или один из прокси). */
+export const SUPABASE_URL = ROUTES[routeIndex];
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: {
@@ -64,17 +74,20 @@ async function reachable(base: string, ms = 4000): Promise<boolean> {
 
 /** Один раз проверяем связь и при необходимости переключаемся на другой адрес. */
 async function chooseRoute() {
-  const current = useProxy ? PROXY_URL : DIRECT_URL;
-  if (await reachable(current)) return;
+  if (await reachable(ROUTES[routeIndex])) return;
 
-  const other = useProxy ? DIRECT_URL : PROXY_URL;
-  if (!(await reachable(other))) return; // не работает ни то, ни другое
+  for (let i = 0; i < ROUTES.length; i++) {
+    if (i === routeIndex) continue;
+    if (!(await reachable(ROUTES[i]))) continue;
 
-  // Защита от бесконечной перезагрузки
-  if (store.get("session", GUARD)) return;
-  store.set("session", GUARD, "1");
-  store.set("local", FLAG, useProxy ? null : "1");
-  window.location.reload();
+    // Защита от бесконечной перезагрузки
+    if (store.get("session", GUARD)) return;
+    store.set("session", GUARD, "1");
+    store.set("local", ROUTE_KEY, String(i));
+    window.location.reload();
+    return;
+  }
+  // не работает ни один адрес: остаёмся как есть
 }
 
 if (typeof window !== "undefined") {
