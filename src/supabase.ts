@@ -5,7 +5,8 @@ const DIRECT_URL = "https://omkwugadkrgeojxppcwl.supabase.co";
 // Свои прокси (nginx на серверах). Пропускают все запросы Supabase,
 // включая WebSocket (Realtime), поэтому чат и звонки работают как обычно.
 const PROXIES = [
-  "https://191-44-62-231.sslip.io", // Москва
+  "https://de29.ru", // Москва, свой домен (основной)
+  "https://191-44-62-231.sslip.io", // Москва (запасной адрес)
   "https://185-147-127-121.sslip.io", // Амстердам (запасной)
 ];
 
