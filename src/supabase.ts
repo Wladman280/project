@@ -10,7 +10,7 @@ const PROXIES = [
 ];
 
 // Порядок: сначала прямой адрес, затем прокси.
-const ROUTES = [DIRECT_URL, ...PROXIES];
+export const ROUTES = [DIRECT_URL, ...PROXIES];
 
 export const SUPABASE_KEY = "sb_publishable_GW4HzjgvIdtI_r1LZKk1cw_b7AoHL15";
 
@@ -92,4 +92,10 @@ async function chooseRoute() {
 
 if (typeof window !== "undefined") {
   void chooseRoute();
+}
+
+/** Забыть запомненный адрес и начать проверку заново (для страницы ?diag). */
+export function resetRoute() {
+  store.set("local", ROUTE_KEY, null);
+  store.set("session", GUARD, null);
 }
