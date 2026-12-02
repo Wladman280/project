@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
-import { supabase } from "./supabase";
+import { supabase, SUPABASE_URL } from "./supabase";
 import Cabinet from "./Cabinet";
 
 // Замените на true, когда будет настроена отправка писем
@@ -33,7 +33,11 @@ export default function Auth() {
         email,
         password,
       });
-      if (error) setMessage("Ошибка входа: " + error.message);
+      if (error)
+        setMessage(
+          "Ошибка входа: " + error.message +
+            " (канал: " + SUPABASE_URL.replace("https://", "") + ")"
+        );
       else setPassword("");
     } else {
       const { data, error } = await supabase.auth.signUp({
