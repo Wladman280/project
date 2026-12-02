@@ -49,6 +49,7 @@ const ICE_SERVERS: RTCIceServer[] = [
     urls: [
       "turn:191.44.62.231:3478",
       "turn:191.44.62.231:3478?transport=tcp",
+      "turns:turn.de29.ru:443?transport=tcp", // порт 443: проходит там, где закрыто остальное
     ],
     username: OWN_USER,
     credential: OWN_PASSWORD,
