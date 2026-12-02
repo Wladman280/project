@@ -47,7 +47,7 @@ function testWs(base: string): Promise<Row> {
     try {
       ws = new WebSocket(
         base.replace("https://", "wss://") +
-          `/realtime/v1/websocket?apikey=${SUPABASE_KEY}&vsn=1.0.0`
+          `/realtime/v1/websocket?apikey=${SUPABASE_KEY}&vsn=2.0.0`
       );
     } catch (e) {
       resolve({ name, ok: false, text: "ошибка: " + String(e) });
