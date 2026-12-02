@@ -4,6 +4,7 @@ import Avatar, { teacherSitePhoto } from "./Avatar";
 import { CallButton } from "./Call";
 import { PresenceBadge, usePresence } from "./presence";
 import { ChatRow, GroupChat, GroupRow, useGroups } from "./Groups";
+import { SUPABASE_URL, resetRoute } from "./supabase";
 
 /** Чаты ученика: личный с учителем и общие */
 export default function StudentChats({
@@ -26,6 +27,15 @@ export default function StudentChats({
   const { groups, loaded, error, reload } = useGroups();
   const [open, setOpen] = useState<"personal" | number | null>(null);
   const [personal, setPersonal] = useState(0);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (loaded) {
+      setSlow(false);
+      return;
+    }
+    const t = window.setTimeout(() => setSlow(true), 10000);
+    return () => window.clearTimeout(t);
+  }, [loaded]);
   const presence = usePresence(visible);
   const teacherStatus = (
     <PresenceBadge people={presence} userId={teacherId} />
@@ -62,6 +72,21 @@ export default function StudentChats({
     <div>
       {error && <p role="alert">{error}</p>}
       {!loaded && <p>Загружаем чаты…</p>}
+      {!loaded && slow && (
+        <p role="status" style={{ fontSize: 13, opacity: 0.8 }}>
+          Долго грузится (канал: {SUPABASE_URL.replace("https://", "")}).{" "}
+          <button
+            type="button"
+            onClick={() => {
+              resetRoute();
+              window.location.reload();
+            }}
+          >
+            Повторить
+          </button>{" "}
+          Проверка связи: добавьте ?diag=1 к адресу сайта.
+        </p>
+      )}
 
       {groups.length > 0 && (
         <div style={styles.list}>
