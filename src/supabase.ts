@@ -72,19 +72,29 @@ async function reachable(base: string, ms = 4000): Promise<boolean> {
   }
 }
 
+/** Переключаемся на другой адрес (один раз за сеанс, чтобы не зациклиться). */
+function switchTo(i: number): boolean {
+  if (store.get("session", GUARD)) return false;
+  store.set("session", GUARD, "1");
+  store.set("local", ROUTE_KEY, String(i));
+  window.location.reload();
+  return true;
+}
+
 /** Один раз проверяем связь и при необходимости переключаемся на другой адрес. */
 async function chooseRoute() {
+  // Прямой адрес быстрее, и чат на нём надёжнее: если он снова открывается
+  // (например, ученик сменил сеть), возвращаемся на него.
+  if (routeIndex !== 0 && (await reachable(ROUTES[0], 3000))) {
+    if (switchTo(0)) return;
+  }
   if (await reachable(ROUTES[routeIndex])) return;
 
   for (let i = 0; i < ROUTES.length; i++) {
     if (i === routeIndex) continue;
     if (!(await reachable(ROUTES[i]))) continue;
 
-    // Защита от бесконечной перезагрузки
-    if (store.get("session", GUARD)) return;
-    store.set("session", GUARD, "1");
-    store.set("local", ROUTE_KEY, String(i));
-    window.location.reload();
+    switchTo(i);
     return;
   }
   // не работает ни один адрес: остаёмся как есть

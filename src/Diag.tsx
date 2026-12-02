@@ -77,7 +77,10 @@ export default function Diag() {
         out.push(await testHttp(base));
         if (alive) setRows([...out]);
       }
-      out.push(await testWs(SUPABASE_URL));
+      for (const base of [ROUTES[0], ROUTES[1]]) {
+        out.push(await testWs(base));
+        if (alive) setRows([...out]);
+      }
       if (alive) {
         setRows([...out]);
         setRunning(false);
