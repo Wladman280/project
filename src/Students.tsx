@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase } from "./supabase";
 import Avatar from "./Avatar";
-import { isPhone, styles } from "./AddStudent";
+import { styles } from "./AddStudent";
 import { PresenceBadge, usePresence } from "./presence";
 
 type Student = {
   id: string;
   full_name: string | null;
   email: string;
-  phone: string;
 };
 
-/** Изменение имени и телефона */
+/** Изменение имени */
 function EditStudent({
   student,
   onSaved,
@@ -22,18 +21,12 @@ function EditStudent({
   onClose: () => void;
 }) {
   const [name, setName] = useState(student.full_name ?? "");
-  const [phone, setPhone] = useState(student.phone);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || busy) return;
-    if (phone.trim() && !isPhone(phone)) {
-      setMessage("Проверьте номер телефона.");
-      return;
-    }
-
     setBusy(true);
     setMessage("");
 
@@ -45,14 +38,8 @@ function EditStudent({
       .select()
       .single();
 
-    const contact = profile.error
-      ? profile
-      : await supabase
-          .from("student_contacts")
-          .upsert({ student_id: student.id, phone: phone.trim() });
-
-    if (contact.error) {
-      setMessage("Не сохранено: " + contact.error.message);
+    if (profile.error) {
+      setMessage("Не сохранено: " + profile.error.message);
       setBusy(false);
     } else {
       await onSaved();
@@ -70,16 +57,6 @@ function EditStudent({
           maxLength={100}
           onChange={(e) => setName(e.target.value)}
           required
-        />
-      </label>
-      <label style={styles.label}>
-        Телефон ученика
-        <input
-          style={styles.input}
-          type="tel"
-          value={phone}
-          maxLength={30}
-          onChange={(e) => setPhone(e.target.value)}
         />
       </label>
       <div style={styles.row}>
@@ -120,7 +97,7 @@ export default function Students({
         .from("student_profiles")
         .select("id, full_name")
         .neq("id", teacherId),
-      supabase.from("student_contacts").select("student_id, email, phone"),
+      supabase.from("student_contacts").select("student_id, email"),
     ]);
 
     // Без контактов список всё равно показываем
@@ -133,7 +110,6 @@ export default function Students({
           (contacts.data ?? []) as {
             student_id: string;
             email: string | null;
-            phone: string | null;
           }[]
         ).map((c) => [c.student_id, c])
       );
@@ -142,7 +118,6 @@ export default function Students({
           .map((p) => ({
             ...p,
             email: byId.get(p.id)?.email ?? "",
-            phone: byId.get(p.id)?.phone ?? "",
           }))
           .sort((a, b) =>
             (a.full_name ?? "").localeCompare(b.full_name ?? "", "ru")
@@ -181,15 +156,6 @@ export default function Students({
                 <strong>{name}</strong>
                 <PresenceBadge people={presence} userId={student.id} />
                 <div style={styles.contact}>{student.email || "email —"}</div>
-                <div style={styles.contact}>
-                  {student.phone ? (
-                    <a href={"tel:" + student.phone.replace(/[^\d+]/g, "")}>
-                      {student.phone}
-                    </a>
-                  ) : (
-                    "телефон —"
-                  )}
-                </div>
               </div>
             </div>
             {editing === student.id ? (

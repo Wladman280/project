@@ -32,12 +32,6 @@ export async function errorText(error: { message: string; context?: unknown }) {
 
 type Created = { id: string; email: string; password: string; warning: string };
 
-/** Цифры, пробелы, скобки, дефисы и плюс в начале */
-export const isPhone = (value: string) => {
-  const digits = value.replace(/\D/g, "").length;
-  return /^\+?[\d\s()-]+$/.test(value.trim()) && digits >= 6 && digits <= 15;
-};
-
 /** Данные для входа, которые учитель передаёт ученику */
 export function Credentials({
   heading,
@@ -93,7 +87,6 @@ export default function AddStudent({
 }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState(newPassword);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -102,7 +95,6 @@ export default function AddStudent({
   const reset = () => {
     setName("");
     setEmail("");
-    setPhone("");
     setPassword(newPassword());
     setMessage("");
     setCreated(null);
@@ -111,11 +103,6 @@ export default function AddStudent({
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    if (!isPhone(phone)) {
-      setMessage("Проверьте номер телефона.");
-      return;
-    }
-
     setBusy(true);
     setMessage("");
 
@@ -123,7 +110,6 @@ export default function AddStudent({
       body: {
         name: name.trim(),
         email: email.trim(),
-        phone: phone.trim(),
         password,
       },
     });
@@ -172,19 +158,6 @@ export default function AddStudent({
           autoComplete="off"
           autoCapitalize="none"
           onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-      </label>
-      <label style={styles.label}>
-        Телефон
-        <input
-          style={styles.input}
-          type="tel"
-          value={phone}
-          maxLength={30}
-          placeholder="+49 151 23456789"
-          autoComplete="off"
-          onChange={(e) => setPhone(e.target.value)}
           required
         />
       </label>
