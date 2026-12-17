@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { supabase } from "./supabase";
+import StudentArrivals from "./arrivals";
 
 // Пуш-уведомления о звонках и сообщениях. База: 12_push.sql,
 // отправка: функция «push» в Supabase, показ: public/sw.js
@@ -114,7 +115,7 @@ type State =
 const text = (error: unknown) => (error as Error).message || String(error);
 
 /** Включение уведомлений на этом устройстве */
-export default function PushSettings() {
+export default function PushSettings({ showArrivals = false }: { showArrivals?: boolean }) {
   const [state, setState] = useState<State>("loading");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -300,6 +301,7 @@ export default function PushSettings() {
           {message}
         </small>
       )}
+      {showArrivals && <div style={{ flexBasis: "100%" }}><StudentArrivals /></div>}
     </div>
   );
 }

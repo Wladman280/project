@@ -6,7 +6,6 @@ import { CallProvider } from "./Call";
 import Students from "./Students";
 import Registration from "./Registration";
 import Traffic from "./Traffic";
-import StudentArrivals from "./arrivals";
 import PushSettings, { AppBadge } from "./push";
 import { AvatarUpload, teacherSitePhoto } from "./Avatar";
 
@@ -360,8 +359,7 @@ export default function Admin() {
           <button style={styles.secondary} onClick={logout}>
             Выйти
           </button>
-          <StudentArrivals />
-          <PushSettings />
+          <PushSettings showArrivals />
           <AppBadge count={unread} />
 
           <nav style={styles.tabs} aria-label="Разделы панели">
