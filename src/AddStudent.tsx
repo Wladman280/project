@@ -124,7 +124,12 @@ export default function AddStudent({
       setMessage((role === "teacher" ? "Учитель" : "Ученик") + " не добавлен: " + (await errorText(error)));
     } else {
       await onAdded();
-      setCreated({ ...(data as Omit<Created, "password">), password });
+      const result = data as Omit<Created, "password">;
+      if (result.role !== role) {
+        setMessage("Сервер не подтвердил выбранную роль. Проверьте список кабинетов и сначала обновите Edge Function add-student в Supabase.");
+      } else {
+        setCreated({ ...result, password });
+      }
     }
     setBusy(false);
   };
