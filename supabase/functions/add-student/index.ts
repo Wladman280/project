@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
 
     const [check, me] = await Promise.all([
       caller.rpc("is_teacher"),
-      caller.auth.getUser(authorization.replace(/^Bearer\\s+/i, "")),
+      caller.auth.getUser(authorization.replace(/^Bearer\s+/i, "")),
     ]);
     if (check.error || me.error || !me.data.user) {
       return reply({ error: "Вход не подтверждён. Войдите заново" }, 401);
@@ -124,7 +124,7 @@ Deno.serve(async (req) => {
     if (!name || name.length > 100) {
       return reply({ error: "Укажите имя (до 100 знаков)" }, 400);
     }
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return reply({ error: "Проверьте email" }, 400);
     }
     if (password.length < 8 || password.length > 72) {
