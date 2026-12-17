@@ -110,7 +110,7 @@ export default function Students({
     const failed = profiles.error ?? contacts.error ?? teachers.error;
     setError(failed ? "Не удалось загрузить: " + failed.message : "");
 
-    if (!profiles.error) {
+    if (!profiles.error && !teachers.error) {
       const byId = new Map(
         (
           (contacts.data ?? []) as {
