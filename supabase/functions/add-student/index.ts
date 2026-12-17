@@ -55,6 +55,12 @@ Deno.serve(async (req) => {
       { auth: options }
     );
 
+    if (input.action === "list_teachers") {
+      const teachers = await admin.from("teachers").select("user_id");
+      if (teachers.error) return reply({ error: "Не удалось определить роли кабинетов" }, 500);
+      return reply({ teacher_ids: (teachers.data ?? []).map((row) => row.user_id) });
+    }
+
     if (input.action === "delete_user") {
       const userId = String(input.user_id ?? "").trim();
       if (!UUID.test(userId)) return reply({ error: "Некорректный ID кабинета" }, 400);
