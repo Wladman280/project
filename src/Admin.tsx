@@ -227,7 +227,7 @@ export default function Admin() {
 
   const saveTeacherPhoto = async () => {
   if (!teacherPhoto) {
-    setPhotoMessage("Сначала выбери фотографию.");
+    setPhotoMessage("Сначала выберите фотографию.");
     return;
   }
 
@@ -239,7 +239,7 @@ export default function Admin() {
       await supabase.auth.getSession();
 
     if (sessionError || !sessionData.session) {
-      setPhotoMessage("Нет активной авторизации. Выйди и войди снова.");
+      setPhotoMessage("Нет активной авторизации. Выйдите и войдите снова.");
       setBusy(false);
       return;
     }
@@ -254,7 +254,7 @@ export default function Admin() {
       });
 
     if (error) {
-      setPhotoMessage("Ошибка Storage: " + error.message);
+      setPhotoMessage("Speicherfehler: " + error.message);
       console.error("Teacher photo upload error:", error);
     } else {
       setPhotoMessage("Фото успешно загружено!");
@@ -300,12 +300,12 @@ export default function Admin() {
     return (
       <main style={styles.page}>
         <form onSubmit={login} style={styles.panel}>
-          <h1>Deutsch · Admin</h1>
+          <h1>Deutsch · Verwaltung</h1>
           <p>Вход для администратора</p>
           <input
             style={styles.input}
             type="email"
-            placeholder="Email"
+            placeholder="E-Mail"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
@@ -332,7 +332,7 @@ export default function Admin() {
     return (
       <main style={styles.page}>
         <section style={styles.panel}>
-          <h1>Deutsch · Admin</h1>
+          <h1>Deutsch · Verwaltung</h1>
           <p>
             {!checked
               ? "Проверяем права…"
@@ -517,7 +517,10 @@ export default function Admin() {
             {reviews.map((review) => (
               <article key={review.id} style={styles.review}>
                 <strong>{review.name}</strong>
-                <p>{review.text.slice(0, 130)}...</p>
+                <p>
+                  {review.text.slice(0, 130)}
+                  {review.text.length > 130 ? "…" : ""}
+                </p>
                 <p>{review.published ? "Опубликован" : "Скрыт"}</p>
                 <button style={styles.secondary} onClick={() => editReview(review)}>
                   Редактировать
@@ -669,7 +672,9 @@ function PhotoCropper({
     oy: number;
   } | null>(null);
 
-  const frameSize = 280;
+  // На узком телефоне рамка меньше: 104px занимают отступы вокруг неё.
+  // Расчёт обрезки должен брать тот же размер, что виден на экране
+  const frameSize = Math.min(280, document.documentElement.clientWidth - 104);
 
   useEffect(() => {
     const url = URL.createObjectURL(file);
@@ -755,13 +760,12 @@ function PhotoCropper({
   return (
     <div style={{ margin: "16px 0", padding: 16, background: "#f5f0e8", borderRadius: 12 }}>
       <p><strong>Обрезка фото</strong></p>
-      <p style={{ fontSize: 14 }}>Передвигай фотографию пальцем, чтобы выбрать область.</p>
+      <p style={{ fontSize: 14 }}>Передвигайте фотографию пальцем, чтобы выбрать область.</p>
 
       <div
         style={{
           width: frameSize,
           height: frameSize,
-          maxWidth: "100%",
           margin: "0 auto",
           overflow: "hidden",
           position: "relative",

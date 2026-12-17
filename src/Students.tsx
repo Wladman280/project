@@ -155,7 +155,7 @@ export default function Students({
               <div style={styles.info}>
                 <strong>{name}</strong>
                 <PresenceBadge people={presence} userId={student.id} />
-                <div style={styles.contact}>{student.email || "email —"}</div>
+                <div style={styles.contact}>{student.email || "E-Mail —"}</div>
               </div>
             </div>
             {editing === student.id ? (

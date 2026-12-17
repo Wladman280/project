@@ -100,8 +100,8 @@ export default function Auth() {
               <input
                 style={styles.input}
                 type="email"
-                placeholder="Email"
-                aria-label="Email"
+                placeholder="E-Mail"
+                aria-label="E-Mail"
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}

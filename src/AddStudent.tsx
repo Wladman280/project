@@ -49,7 +49,7 @@ export function Credentials({
   onAgain: () => void;
 }) {
   const [message, setMessage] = useState("");
-  const invite = `Кабинет ученика: ${cabinetAddress()}\nEmail: ${email}\nПароль: ${password}\nПосле входа смените пароль в разделе «Профиль».`;
+  const invite = `Кабинет ученика: ${cabinetAddress()}\nE-Mail: ${email}\nПароль: ${password}\nПосле входа смените пароль в разделе «Профиль».`;
 
   const copy = async () => {
     try {
@@ -150,7 +150,7 @@ export default function AddStudent({
         />
       </label>
       <label style={styles.label}>
-        Email
+        E-Mail
         <input
           style={styles.input}
           type="email"

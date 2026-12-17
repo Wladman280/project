@@ -82,7 +82,7 @@ function Site() {
           <span className="brand-mark">D</span>
           <span>
             DEUTSCH<span className="brand-dot">.</span>
-            <small>LANGUAGE STUDIO</small>
+            <small>SPRACHSTUDIO</small>
           </span>
         </a>
 
@@ -194,7 +194,7 @@ function Site() {
           </div>
 
           <div className="hero-scroll">
-            SCROLL TO EXPLORE <span>↓</span>
+            MEHR ENTDECKEN <span>↓</span>
           </div>
         </section>
 
@@ -277,7 +277,7 @@ function Site() {
 
           <div className="course-grid">
             <article className="course-card">
-              <span>01 — FOUNDATION</span>
+              <span>01 — GRUNDLAGEN</span>
               <h3>Немецкий с нуля</h3>
               <p>
                 Выстроим прочную базу, научимся говорить, понимать и уверенно
@@ -289,7 +289,7 @@ function Site() {
             </article>
 
             <article className="course-card">
-              <span>02 — SCHOOL</span>
+              <span>02 — SCHULE</span>
               <h3>Школьная программа</h3>
               <p>
                 Поддержка школьников, устранение пробелов, развитие навыков и
@@ -301,7 +301,7 @@ function Site() {
             </article>
 
             <article className="course-card course-highlight">
-              <span>03 — EXAM PREP</span>
+              <span>03 — PRÜFUNGSVORBEREITUNG</span>
               <h3>Экзамены и олимпиады</h3>
               <p>
                 Стратегия подготовки, работа с форматом, заданиями и целевым
@@ -313,7 +313,7 @@ function Site() {
             </article>
 
             <article className="course-card">
-              <span>04 — ADVANCED</span>
+              <span>04 — FORTGESCHRITTENE</span>
               <h3>Уровни B1–C1</h3>
               <p>
                 Углублённая грамматика, академический язык, письмо и разговорная
@@ -328,7 +328,7 @@ function Site() {
 
         {/* REVIEWS */}
         <section className="reviews-section section-wrap" id="reviews">
-          <div className="section-label">04 / STUDENT STORIES</div>
+          <div className="section-label">04 / ERFOLGSGESCHICHTEN</div>
           <div className="split-heading">
             <h2>
               Результаты,
@@ -337,7 +337,7 @@ function Site() {
             </h2>
             <p>
               Истории учеников, достижения и опыт обучения. Оригинальные отзывы
-              перенесены из прежнего сайта — без сокращений.
+              перенесены с прежнего сайта — без сокращений.
             </p>
           </div>
 
@@ -404,7 +404,7 @@ function Site() {
         {/* CONTACT */}
         <section className="contact-section section-wrap" id="contact">
           <div className="contact-panel">
-            <div className="section-label">05 / CONTACT</div>
+            <div className="section-label">05 / KONTAKT</div>
             <h2>
               Готовы начать
               <br />
@@ -430,10 +430,10 @@ function Site() {
           <span className="brand-mark">D</span>
           <span>
             DEUTSCH<span className="brand-dot">.</span>
-            <small>LANGUAGE STUDIO</small>
+            <small>SPRACHSTUDIO</small>
           </span>
         </a>
-        <span>© Deutsch · Language Studio</span>
+        <span>© Deutsch · Sprachstudio</span>
         <button onClick={() => scrollTo("top")}>Наверх ↑</button>
       </footer>
 
