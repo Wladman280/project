@@ -8,7 +8,10 @@ type Student = {
   id: string;
   full_name: string | null;
   email: string;
+  role: "student" | "teacher";
 };
+
+const PROTECTED_ADMIN_ID = "9f1cffb6-d2e4-4e20-b7d0-0d95416cab74";
 
 /** Изменение имени */
 function EditStudent({
@@ -89,19 +92,22 @@ export default function Students({
   const [editing, setEditing] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [actionMessage, setActionMessage] = useState("");
+  const [deleting, setDeleting] = useState<string | null>(null);
   const presence = usePresence(active);
 
   const load = useCallback(async () => {
-    const [profiles, contacts] = await Promise.all([
+    const [profiles, contacts, teachers] = await Promise.all([
       supabase
         .from("student_profiles")
         .select("id, full_name")
         .neq("id", teacherId),
       supabase.from("student_contacts").select("student_id, email"),
+      supabase.from("teachers").select("user_id"),
     ]);
 
     // Без контактов список всё равно показываем
-    const failed = profiles.error ?? contacts.error;
+    const failed = profiles.error ?? contacts.error ?? teachers.error;
     setError(failed ? "Не удалось загрузить: " + failed.message : "");
 
     if (!profiles.error) {
@@ -113,11 +119,15 @@ export default function Students({
           }[]
         ).map((c) => [c.student_id, c])
       );
+      const teacherIds = new Set(
+        ((teachers.data ?? []) as { user_id: string }[]).map((t) => t.user_id)
+      );
       setStudents(
         ((profiles.data ?? []) as { id: string; full_name: string | null }[])
           .map((p) => ({
             ...p,
             email: byId.get(p.id)?.email ?? "",
+            role: teacherIds.has(p.id) ? "teacher" as const : "student" as const,
           }))
           .sort((a, b) =>
             (a.full_name ?? "").localeCompare(b.full_name ?? "", "ru")
@@ -131,12 +141,32 @@ export default function Students({
     if (active) load();
   }, [active, load]);
 
+  const deleteAccount = async (account: Student) => {
+    const name = account.full_name?.trim() || "Без имени";
+    if (account.id === PROTECTED_ADMIN_ID || deleting) return;
+    if (!window.confirm(`Полностью удалить кабинет «${name}»? Удалятся аккаунт, профиль, контакты, сообщения, данные звонков и аватар. Это действие необратимо.`)) return;
+    setDeleting(account.id);
+    setActionMessage("");
+    const { data, error } = await supabase.functions.invoke("add-student", {
+      body: { action: "delete_user", user_id: account.id },
+    });
+    if (error || !(data as { deleted?: boolean })?.deleted) {
+      setActionMessage("Кабинет не удалён: " + (error?.message ?? (data as { error?: string })?.error ?? "неожиданный ответ функции"));
+    } else {
+      setActionMessage((data as { warning?: string })?.warning || `Кабинет «${name}» удалён полностью.`);
+      setEditing(null);
+      await load();
+    }
+    setDeleting(null);
+  };
+
   return (
     <section style={styles.box}>
       <h2 style={styles.heading}>
-        Ученики{!loading && ` (${students.length})`}
+        Кабинеты{!loading && ` (${students.length})`}
       </h2>
       {error && <p role="alert">{error}</p>}
+      {actionMessage && <p role="status">{actionMessage}</p>}
       {loading && <p>Загружаем учеников…</p>}
       {!loading && !error && !students.length && (
         <p>Учеников пока нет. Добавьте их во вкладке «Регистрация».</p>
@@ -154,6 +184,7 @@ export default function Students({
               />
               <div style={styles.info}>
                 <strong>{name}</strong>
+                <div style={styles.contact}>{student.role === "teacher" ? "Учитель" : "Ученик"}</div>
                 <PresenceBadge people={presence} userId={student.id} />
                 <div style={styles.contact}>{student.email || "E-Mail —"}</div>
               </div>
@@ -165,13 +196,23 @@ export default function Students({
                 onClose={() => setEditing(null)}
               />
             ) : (
-              <button
-                type="button"
-                style={styles.plain}
-                onClick={() => setEditing(student.id)}
-              >
-                Изменить
-              </button>
+              <div style={styles.row}>
+                <button
+                  type="button"
+                  style={styles.plain}
+                  onClick={() => setEditing(student.id)}
+                >
+                  Изменить
+                </button>
+                <button
+                  type="button"
+                  style={{ ...styles.plain, color: "#ff9d9d" }}
+                  disabled={deleting !== null || student.id === PROTECTED_ADMIN_ID}
+                  onClick={() => deleteAccount(student)}
+                >
+                  {deleting === student.id ? "Удаляем…" : student.id === PROTECTED_ADMIN_ID ? "Защищён" : "Удалить кабинет"}
+                </button>
+              </div>
             )}
           </article>
         );
