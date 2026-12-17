@@ -97,20 +97,20 @@ export default function Students({
   const presence = usePresence(active);
 
   const load = useCallback(async () => {
-    const [profiles, contacts, teachers] = await Promise.all([
+    const [profiles, contacts, teacherResult] = await Promise.all([
       supabase
         .from("student_profiles")
         .select("id, full_name")
         .neq("id", teacherId),
       supabase.from("student_contacts").select("student_id, email"),
-      supabase.from("teachers").select("user_id"),
+      supabase.functions.invoke("add-student", { body: { action: "list_teachers" } }),
     ]);
 
     // Без контактов список всё равно показываем
-    const failed = profiles.error ?? contacts.error ?? teachers.error;
+    const failed = profiles.error ?? contacts.error ?? teacherResult.error;
     setError(failed ? "Не удалось загрузить: " + failed.message : "");
 
-    if (!profiles.error && !teachers.error) {
+    if (!profiles.error && !teacherResult.error) {
       const byId = new Map(
         (
           (contacts.data ?? []) as {
@@ -120,7 +120,7 @@ export default function Students({
         ).map((c) => [c.student_id, c])
       );
       const teacherIds = new Set(
-        ((teachers.data ?? []) as { user_id: string }[]).map((t) => t.user_id)
+        ((teacherResult.data as { teacher_ids?: string[] } | null)?.teacher_ids ?? [])
       );
       setStudents(
         ((profiles.data ?? []) as { id: string; full_name: string | null }[])
