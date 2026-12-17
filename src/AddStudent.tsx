@@ -41,7 +41,6 @@ export function Credentials({
   password,
   againLabel,
   onAgain,
-  role = "student",
 }: {
   heading: string;
   warning?: string;
@@ -49,7 +48,6 @@ export function Credentials({
   password: string;
   againLabel: string;
   onAgain: () => void;
-  role?: Role;
 }) {
   const [message, setMessage] = useState("");
   const invite = `Кабинет: ${cabinetAddress()}\nE-Mail: ${email}\nПароль: ${password}\nПосле входа смените пароль в разделе «Профиль».`;
@@ -138,7 +136,6 @@ export default function AddStudent({
     return (
       <Credentials
         heading={created.role === "teacher" ? "Учитель добавлен" : "Ученик добавлен"}
-        role={created.role}
         warning={created.warning}
         email={created.email}
         password={created.password}
