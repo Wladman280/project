@@ -121,7 +121,7 @@ export default function AddStudent({
     });
 
     if (error) {
-      setMessage("Ученик не добавлен: " + (await errorText(error)));
+      setMessage((role === "teacher" ? "Учитель" : "Ученик") + " не добавлен: " + (await errorText(error)));
     } else {
       await onAdded();
       setCreated({ ...(data as Omit<Created, "password">), password });
