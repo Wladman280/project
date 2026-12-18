@@ -130,6 +130,8 @@ export default function Students({
       setIsAdmin(
         (accountsResult.data as { me?: { is_admin: boolean } } | null)?.me?.is_admin === true
       );
+      const mine =
+        (accountsResult.data as { me?: { is_admin: boolean } } | null)?.me?.is_admin === true;
       setStudents(
         ((profiles.data ?? []) as { id: string; full_name: string | null }[])
           .map((p) => ({
@@ -137,6 +139,8 @@ export default function Students({
             email: accounts.get(p.id)?.email ?? byId.get(p.id)?.email ?? "",
             role: accounts.get(p.id)?.role ?? ("student" as const),
           }))
+          // Учителю администратор в списке кабинетов не нужен (он в чатах)
+          .filter((a) => mine || a.role !== "admin")
           .sort((a, b) =>
             (a.full_name ?? "").localeCompare(b.full_name ?? "", "ru")
           )

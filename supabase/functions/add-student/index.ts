@@ -80,6 +80,13 @@ Deno.serve(async (req) => {
     const canManage = (target: string) =>
       target === "student" || (target === "teacher" && isAdmin);
 
+    // Учитель управляет только своими и общими учениками; админ — любыми
+    const owns = async (id: string) => {
+      if (isAdmin) return true;
+      const r = await admin.from("student_profiles").select("teacher_id").eq("id", id).maybeSingle();
+      return !r.data || r.data.teacher_id == null || r.data.teacher_id === me.data.user.id;
+    };
+
     if (input.action === "list_accounts") {
       const [teachers, admins, users] = await Promise.all([
         admin.from("teachers").select("user_id"),
@@ -91,9 +98,21 @@ Deno.serve(async (req) => {
       }
       const adminIds = new Set((admins.data ?? []).map((r) => r.user_id));
       const teacherIds = new Set((teachers.data ?? []).map((r) => r.user_id));
+      let visible = users.data.users;
+      if (!isAdmin) {
+        const owners = await admin.from("student_profiles").select("id, teacher_id");
+        const mine = new Set(
+          (owners.data ?? [])
+            .filter((r) => r.teacher_id == null || r.teacher_id === me.data.user.id)
+            .map((r) => r.id)
+        );
+        visible = visible.filter(
+          (u) => u.id === me.data.user.id || adminIds.has(u.id) || (mine.has(u.id) && !teacherIds.has(u.id))
+        );
+      }
       return reply({
         me: { id: me.data.user.id, is_admin: isAdmin },
-        accounts: users.data.users.map((u) => ({
+        accounts: visible.map((u) => ({
           id: u.id,
           email: u.email ?? "",
           role: adminIds.has(u.id) ? "admin" : teacherIds.has(u.id) ? "teacher" : "student",
@@ -113,6 +132,9 @@ Deno.serve(async (req) => {
       }
       if (!canManage(target)) {
         return reply({ error: "Учитель может удалять только учеников. Учителей удаляет администратор" }, 403);
+      }
+      if (!(await owns(userId))) {
+        return reply({ error: "Это ученик другого учителя" }, 403);
       }
 
       // Удаляем только личный аватар из приватного bucket.
@@ -143,7 +165,7 @@ Deno.serve(async (req) => {
         return reply({ error: "Пароль должен быть от 8 до 72 знаков" }, 400);
       }
       const target = await roleOf(studentId);
-      if (target === "admin" || !canManage(target)) {
+      if (target === "admin" || !canManage(target) || !(await owns(studentId))) {
         return reply({ error: "Нет прав менять пароль этого кабинета" }, 403);
       }
       const exists = await admin.auth.admin.getUserById(studentId);
@@ -167,7 +189,7 @@ Deno.serve(async (req) => {
       }
       const target = await roleOf(userId);
       const own = userId === me.data.user.id;
-      if (!own && (target === "admin" || !canManage(target))) {
+      if (!own && (target === "admin" || !canManage(target) || !(await owns(userId)))) {
         return reply({ error: "Нет прав менять логин этого кабинета" }, 403);
       }
       const newEmail = `${login}@${LOGIN_DOMAIN}`;
@@ -232,6 +254,11 @@ Deno.serve(async (req) => {
     if (profile.error || !profile.data) {
       await admin.auth.admin.deleteUser(id);
       return reply({ error: "Не удалось создать профиль. Новый аккаунт отменён." }, 500);
+    }
+
+    // Ученик принадлежит учителю, который его создал. Созданный админом — общий
+    if (role === "student" && !isAdmin) {
+      await admin.from("student_profiles").update({ teacher_id: me.data.user.id }).eq("id", id);
     }
 
     if (role === "teacher") {

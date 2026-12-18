@@ -705,9 +705,11 @@ class Calls {
   }
 
   private invited(signal: Signal) {
-    const fromPeer = this.isTeacher
-      ? signal.sender_id === signal.student_id
-      : signal.student_id === this.userId;
+    // Диалог мой (ученик, либо учитель, которому звонит администратор),
+    // либо звонит ученик учителю
+    const fromPeer =
+      signal.student_id === this.userId ||
+      (this.isTeacher && signal.sender_id === signal.student_id);
     if (!fromPeer || this.closed.has(signal.call_id)) return;
 
     const current = this.session;
@@ -755,7 +757,10 @@ class Calls {
       supabase
         .from("student_profiles")
         .select("full_name")
-        .eq("id", signal.student_id)
+        .eq(
+          "id",
+          signal.student_id === this.userId ? signal.sender_id : signal.student_id
+        )
         .single()
         .then(({ data }) => {
           const name = (data as { full_name?: string } | null)?.full_name;
