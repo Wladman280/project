@@ -243,6 +243,29 @@ export default function TeacherChats({
     .map((s) => ({ id: s.id, name: studentName(s) }))
     .sort((a, b) => a.name.localeCompare(b.name, "ru"));
 
+  // Удаляет всю переписку в открытом личном чате
+  const clearDialog = async (target: Student) => {
+    if (
+      !window.confirm(
+        `Удалить все сообщения в чате «${studentName(target)}»? Это действие необратимо.`
+      )
+    ) {
+      return;
+    }
+    const { error: failed } = await supabase
+      .from("messages")
+      .delete()
+      .eq("student_id", target.id);
+    if (failed) {
+      setError("Сообщения не удалены: " + failed.message);
+      return;
+    }
+    setError("");
+    setSelected(null);
+    setPanel(null);
+    load();
+  };
+
   const openGroup = (id: number) => {
     setSelected(null);
     setPanel(null);
@@ -327,6 +350,15 @@ export default function TeacherChats({
                 peerId={current.peerId ?? current.id}
                 name={studentName(current)}
               />
+              <button
+                type="button"
+                style={{ ...styles.headerButton, color: "#ff9d9d" }}
+                aria-label="Удалить все сообщения"
+                title="Удалить все сообщения"
+                onClick={() => clearDialog(current)}
+              >
+                🗑
+              </button>
               {current.kind !== "admin" && (
               <button
                 type="button"
