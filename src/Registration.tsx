@@ -6,6 +6,8 @@ import AddStudent, {
   newPassword,
   styles,
 } from "./AddStudent";
+import { displayLogin } from "./login";
+import { useIsAdmin } from "./useIsAdmin";
 
 type Choice = { id: string; name: string; email: string };
 
@@ -93,7 +95,7 @@ function ResetPassword({ students }: { students: Choice[] }) {
           {students.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
-              {s.email && ` (${s.email})`}
+              {s.email && ` (${displayLogin(s.email)})`}
             </option>
           ))}
         </select>
@@ -133,6 +135,7 @@ export default function Registration({
   teacherId: string;
   active: boolean;
 }) {
+  const isAdmin = useIsAdmin();
   const [students, setStudents] = useState<Choice[]>([]);
   const [error, setError] = useState("");
 
@@ -174,8 +177,8 @@ export default function Registration({
 
   return (
     <section style={styles.box}>
-      <h2 style={styles.heading}>Регистрация ученика</h2>
-      <AddStudent onAdded={load} />
+      <h2 style={styles.heading}>{isAdmin ? "Регистрация учителя или ученика" : "Регистрация ученика"}</h2>
+      <AddStudent onAdded={load} isAdmin={isAdmin} />
 
       <h2 style={styles.heading}>Сброс пароля</h2>
       {error && <p role="alert">{error}</p>}

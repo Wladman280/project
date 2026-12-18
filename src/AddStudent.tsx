@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { supabase } from "./supabase";
+import { displayLogin } from "./login";
 
 // Без похожих знаков (0 и O, 1 и l), чтобы пароль было легко переписать
 const LETTERS = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -30,7 +31,8 @@ export async function errorText(error: { message: string; context?: unknown }) {
   return body?.message ?? body?.msg ?? error.message;
 }
 
-type Created = { id: string; email: string; password: string; warning: string };
+type Role = "student" | "teacher";
+type Created = { id: string; email: string; password: string; warning: string; role: Role };
 
 /** Данные для входа, которые учитель передаёт ученику */
 export function Credentials({
@@ -49,7 +51,7 @@ export function Credentials({
   onAgain: () => void;
 }) {
   const [message, setMessage] = useState("");
-  const invite = `Кабинет ученика: ${cabinetAddress()}\nE-Mail: ${email}\nПароль: ${password}\nПосле входа смените пароль в разделе «Профиль».`;
+  const invite = `Кабинет: ${cabinetAddress()}\nЛогин: ${displayLogin(email)}\nПароль: ${password}\nПосле входа смените пароль в разделе «Профиль».`;
 
   const copy = async () => {
     try {
@@ -64,7 +66,7 @@ export function Credentials({
     <div style={styles.card}>
       <strong style={{ display: "block", marginTop: 12 }}>{heading}</strong>
       {warning && <p role="alert">{warning}</p>}
-      <p>Отправьте эти данные ученику. Позже пароль здесь посмотреть нельзя.</p>
+      <p>Отправьте эти данные пользователю. Позже пароль здесь посмотреть нельзя.</p>
       <p style={styles.invite}>{invite}</p>
       <div style={styles.row}>
         <button type="button" style={styles.main} onClick={copy}>
@@ -82,11 +84,14 @@ export function Credentials({
 /** Форма регистрации нового ученика */
 export default function AddStudent({
   onAdded,
+  isAdmin = false,
 }: {
   onAdded: () => Promise<void> | void;
+  isAdmin?: boolean;
 }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [role, setRole] = useState<Role>("student");
   const [password, setPassword] = useState(newPassword);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -95,6 +100,7 @@ export default function AddStudent({
   const reset = () => {
     setName("");
     setEmail("");
+    setRole("student");
     setPassword(newPassword());
     setMessage("");
     setCreated(null);
@@ -109,16 +115,22 @@ export default function AddStudent({
     const { data, error } = await supabase.functions.invoke("add-student", {
       body: {
         name: name.trim(),
-        email: email.trim(),
+        login: email.trim(),
         password,
+        role: isAdmin ? role : "student",
       },
     });
 
     if (error) {
-      setMessage("Ученик не добавлен: " + (await errorText(error)));
+      setMessage((role === "teacher" ? "Учитель" : "Ученик") + " не добавлен: " + (await errorText(error)));
     } else {
       await onAdded();
-      setCreated({ ...(data as Omit<Created, "password">), password });
+      const result = data as Omit<Created, "password">;
+      if (result.role !== role) {
+        setMessage("Сервер не подтвердил выбранную роль. Проверьте список кабинетов и сначала обновите Edge Function add-student в Supabase.");
+      } else {
+        setCreated({ ...result, password });
+      }
     }
     setBusy(false);
   };
@@ -126,7 +138,7 @@ export default function AddStudent({
   if (created) {
     return (
       <Credentials
-        heading="Ученик добавлен"
+        heading={created.role === "teacher" ? "Учитель добавлен" : "Ученик добавлен"}
         warning={created.warning}
         email={created.email}
         password={created.password}
@@ -149,11 +161,22 @@ export default function AddStudent({
           required
         />
       </label>
+      {isAdmin && (
+        <label style={styles.label}>
+          Роль
+          <select style={styles.input} value={role} onChange={(e) => setRole(e.target.value as Role)}>
+            <option value="student">Ученик</option>
+            <option value="teacher">Учитель</option>
+          </select>
+        </label>
+      )}
       <label style={styles.label}>
-        E-Mail
+        Логин (латиница, цифры, . _ -)
         <input
           style={styles.input}
-          type="email"
+          type="text"
+          pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,31}"
+          title="3–32 знака: латиница, цифры, точка, дефис, подчёркивание"
           value={email}
           autoComplete="off"
           autoCapitalize="none"
