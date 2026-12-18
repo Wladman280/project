@@ -3,15 +3,14 @@ import { supabase } from "./supabase";
 import Avatar from "./Avatar";
 import { styles } from "./AddStudent";
 import { PresenceBadge, usePresence } from "./presence";
+import { displayLogin } from "./login";
 
 type Student = {
   id: string;
   full_name: string | null;
   email: string;
-  role: "student" | "teacher";
+  role: "student" | "teacher" | "admin";
 };
-
-const PROTECTED_ADMIN_ID = "9f1cffb6-d2e4-4e20-b7d0-0d95416cab74";
 
 /** Изменение имени */
 function EditStudent({
@@ -94,23 +93,24 @@ export default function Students({
   const [error, setError] = useState("");
   const [actionMessage, setActionMessage] = useState("");
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const presence = usePresence(active);
 
   const load = useCallback(async () => {
-    const [profiles, contacts, teacherResult] = await Promise.all([
+    const [profiles, contacts, accountsResult] = await Promise.all([
       supabase
         .from("student_profiles")
         .select("id, full_name")
         .neq("id", teacherId),
       supabase.from("student_contacts").select("student_id, email"),
-      supabase.functions.invoke("add-student", { body: { action: "list_teachers" } }),
+      supabase.functions.invoke("add-student", { body: { action: "list_accounts" } }),
     ]);
 
     // Без контактов список всё равно показываем
-    const failed = profiles.error ?? contacts.error ?? teacherResult.error;
+    const failed = profiles.error ?? contacts.error ?? accountsResult.error;
     setError(failed ? "Не удалось загрузить: " + failed.message : "");
 
-    if (!profiles.error && !teacherResult.error) {
+    if (!profiles.error && !accountsResult.error) {
       const byId = new Map(
         (
           (contacts.data ?? []) as {
@@ -119,15 +119,23 @@ export default function Students({
           }[]
         ).map((c) => [c.student_id, c])
       );
-      const teacherIds = new Set(
-        ((teacherResult.data as { teacher_ids?: string[] } | null)?.teacher_ids ?? [])
+      const accounts = new Map(
+        (
+          (accountsResult.data as {
+            me?: { is_admin: boolean };
+            accounts?: { id: string; email: string; role: Student["role"] }[];
+          } | null)?.accounts ?? []
+        ).map((a) => [a.id, a])
+      );
+      setIsAdmin(
+        (accountsResult.data as { me?: { is_admin: boolean } } | null)?.me?.is_admin === true
       );
       setStudents(
         ((profiles.data ?? []) as { id: string; full_name: string | null }[])
           .map((p) => ({
             ...p,
-            email: byId.get(p.id)?.email ?? "",
-            role: teacherIds.has(p.id) ? "teacher" as const : "student" as const,
+            email: accounts.get(p.id)?.email ?? byId.get(p.id)?.email ?? "",
+            role: accounts.get(p.id)?.role ?? ("student" as const),
           }))
           .sort((a, b) =>
             (a.full_name ?? "").localeCompare(b.full_name ?? "", "ru")
@@ -143,7 +151,7 @@ export default function Students({
 
   const deleteAccount = async (account: Student) => {
     const name = account.full_name?.trim() || "Без имени";
-    if (account.id === PROTECTED_ADMIN_ID || deleting) return;
+    if (account.role === "admin" || (account.role === "teacher" && !isAdmin) || deleting) return;
     if (!window.confirm(`Полностью удалить кабинет «${name}»? Удалятся аккаунт, профиль, контакты, сообщения, данные звонков и аватар. Это действие необратимо.`)) return;
     setDeleting(account.id);
     setActionMessage("");
@@ -184,9 +192,9 @@ export default function Students({
               />
               <div style={styles.info}>
                 <strong>{name}</strong>
-                <div style={styles.contact}>{student.role === "teacher" ? "Учитель" : "Ученик"}</div>
+                <div style={styles.contact}>{student.role === "admin" ? "Администратор" : student.role === "teacher" ? "Учитель" : "Ученик"}</div>
                 <PresenceBadge people={presence} userId={student.id} />
-                <div style={styles.contact}>{student.email || "E-Mail —"}</div>
+                <div style={styles.contact}>{student.email ? "Логин: " + displayLogin(student.email) : "Логин —"}</div>
               </div>
             </div>
             {editing === student.id ? (
@@ -204,14 +212,18 @@ export default function Students({
                 >
                   Изменить
                 </button>
-                <button
-                  type="button"
-                  style={{ ...styles.plain, color: "#ff9d9d" }}
-                  disabled={deleting !== null || student.id === PROTECTED_ADMIN_ID}
-                  onClick={() => deleteAccount(student)}
-                >
-                  {deleting === student.id ? "Удаляем…" : student.id === PROTECTED_ADMIN_ID ? "Защищён" : "Удалить кабинет"}
-                </button>
+                {student.role === "admin" ? (
+                  <span style={styles.contact}>Защищён</span>
+                ) : student.role === "teacher" && !isAdmin ? null : (
+                  <button
+                    type="button"
+                    style={{ ...styles.plain, color: "#ff9d9d" }}
+                    disabled={deleting !== null}
+                    onClick={() => deleteAccount(student)}
+                  >
+                    {deleting === student.id ? "Удаляем…" : "Удалить кабинет"}
+                  </button>
+                )}
               </div>
             )}
           </article>

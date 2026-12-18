@@ -4,6 +4,7 @@ import { supabase } from "./supabase";
 import TeacherChats from "./TeacherChats";
 import { CallProvider } from "./Call";
 import Students from "./Students";
+import { toAuthEmail, displayLogin } from "./login";
 import Registration from "./Registration";
 import Traffic from "./Traffic";
 import PushSettings, { AppBadge } from "./push";
@@ -135,7 +136,7 @@ export default function Admin() {
     setMessage("");
 
     const { data, error } = await supabase.auth.signInWithPassword({
-      email,
+      email: toAuthEmail(email),
       password,
     });
 
@@ -303,8 +304,11 @@ export default function Admin() {
           <p>Вход для администратора</p>
           <input
             style={styles.input}
-            type="email"
-            placeholder="E-Mail"
+            type="text"
+            placeholder="Логин"
+            autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
@@ -355,7 +359,7 @@ export default function Admin() {
       <main style={styles.page}>
         <section style={styles.panel}>
           <h1 style={styles.title}>Панель учителя</h1>
-          <p>Администратор: {user.email}</p>
+          <p>Вы вошли как: {displayLogin(user.email ?? "")}</p>
           <button style={styles.secondary} onClick={logout}>
             Выйти
           </button>
