@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase, SUPABASE_URL } from "./supabase";
 import Cabinet from "./Cabinet";
+import { toAuthEmail } from "./login";
 
 // Замените на true, когда будет настроена отправка писем
 const SIGNUP_OPEN: boolean = false;
@@ -30,7 +31,7 @@ export default function Auth() {
 
     if (mode === "login") {
       const { error } = await supabase.auth.signInWithPassword({
-        email,
+        email: toAuthEmail(email),
         password,
       });
       if (error)
@@ -99,10 +100,12 @@ export default function Auth() {
               )}
               <input
                 style={styles.input}
-                type="email"
-                placeholder="E-Mail"
-                aria-label="E-Mail"
-                autoComplete="email"
+                type={mode === "login" ? "text" : "email"}
+                placeholder={mode === "login" ? "Логин" : "E-Mail"}
+                aria-label={mode === "login" ? "Логин" : "E-Mail"}
+                autoComplete={mode === "login" ? "username" : "email"}
+                autoCapitalize="none"
+                autoCorrect="off"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { supabase } from "./supabase";
+import { displayLogin } from "./login";
 
 // Без похожих знаков (0 и O, 1 и l), чтобы пароль было легко переписать
 const LETTERS = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -50,7 +51,7 @@ export function Credentials({
   onAgain: () => void;
 }) {
   const [message, setMessage] = useState("");
-  const invite = `Кабинет: ${cabinetAddress()}\nE-Mail: ${email}\nПароль: ${password}\nПосле входа смените пароль в разделе «Профиль».`;
+  const invite = `Кабинет: ${cabinetAddress()}\nЛогин: ${displayLogin(email)}\nПароль: ${password}\nПосле входа смените пароль в разделе «Профиль».`;
 
   const copy = async () => {
     try {
@@ -83,8 +84,10 @@ export function Credentials({
 /** Форма регистрации нового ученика */
 export default function AddStudent({
   onAdded,
+  isAdmin = false,
 }: {
   onAdded: () => Promise<void> | void;
+  isAdmin?: boolean;
 }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -112,9 +115,9 @@ export default function AddStudent({
     const { data, error } = await supabase.functions.invoke("add-student", {
       body: {
         name: name.trim(),
-        email: email.trim(),
+        login: email.trim(),
         password,
-        role,
+        role: isAdmin ? role : "student",
       },
     });
 
@@ -158,18 +161,22 @@ export default function AddStudent({
           required
         />
       </label>
+      {isAdmin && (
+        <label style={styles.label}>
+          Роль
+          <select style={styles.input} value={role} onChange={(e) => setRole(e.target.value as Role)}>
+            <option value="student">Ученик</option>
+            <option value="teacher">Учитель</option>
+          </select>
+        </label>
+      )}
       <label style={styles.label}>
-        Роль
-        <select style={styles.input} value={role} onChange={(e) => setRole(e.target.value as Role)}>
-          <option value="student">Ученик</option>
-          <option value="teacher">Учитель</option>
-        </select>
-      </label>
-      <label style={styles.label}>
-        E-Mail
+        Логин (латиница, цифры, . _ -)
         <input
           style={styles.input}
-          type="email"
+          type="text"
+          pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,31}"
+          title="3–32 знака: латиница, цифры, точка, дефис, подчёркивание"
           value={email}
           autoComplete="off"
           autoCapitalize="none"
