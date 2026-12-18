@@ -220,6 +220,7 @@ Deno.serve(async (req) => {
     }
 
     const id = created.data.user.id;
+    let warning = "";
 
     // Профиль создаётся триггером Auth; обновляем его от имени учителя.
     const profile = await caller
@@ -245,12 +246,13 @@ Deno.serve(async (req) => {
         email,
       });
       if (contact.error) {
-        await admin.auth.admin.deleteUser(id);
-        return reply({ error: "Не удалось сохранить контакт. Новый аккаунт отменён." }, 500);
+        // Контакт нужен только для списков; логин берётся из самого аккаунта
+        console.error("student_contacts", contact.error);
+        warning = "Аккаунт создан, но контакт не сохранён: " + contact.error.message;
       }
     }
 
-    return reply({ id, email, login, role, warning: "" });
+    return reply({ id, email, login, role, warning });
   } catch (error) {
     console.error(error);
     return reply({ error: "Ошибка на сервере. Подробности в логах функции" }, 500);
