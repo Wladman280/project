@@ -18,7 +18,13 @@ import {
   useGroups,
 } from "./Groups";
 
-type Student = { id: string; full_name: string | null };
+// id — диалог (личный чат), peerId — человек, с которым этот диалог
+type Student = {
+  id: string;
+  full_name: string | null;
+  peerId?: string;
+  kind?: "student" | "teacher" | "admin";
+};
 
 type LastMessage = {
   student_id: string;
@@ -131,10 +137,7 @@ export default function TeacherChats({
     const request = ++requestRef.current;
 
     const [profiles, fresh, recent] = await Promise.all([
-      supabase
-        .from("student_profiles")
-        .select("id, full_name")
-        .neq("id", teacherId),
+      supabase.rpc("chat_peers"),
       supabase
         .from("messages")
         .select("student_id")
@@ -165,7 +168,21 @@ export default function TeacherChats({
       }
 
       setError("");
-      setStudents((profiles.data ?? []) as Student[]);
+      setStudents(
+        (
+          (profiles.data ?? []) as {
+            dialog_id: string;
+            peer_id: string;
+            full_name: string | null;
+            kind: Student["kind"];
+          }[]
+        ).map((p) => ({
+          id: p.dialog_id,
+          peerId: p.peer_id,
+          full_name: p.full_name,
+          kind: p.kind,
+        }))
+      );
       setUnread(counts);
       setLast(latest);
     }
@@ -222,6 +239,7 @@ export default function TeacherChats({
   const current = students.find((s) => s.id === selected);
   const group = groups.find((g) => g.id === groupId);
   const candidates = students
+    .filter((s) => s.kind === "student")
     .map((s) => ({ id: s.id, name: studentName(s) }))
     .sort((a, b) => a.name.localeCompare(b.name, "ru"));
 
@@ -292,8 +310,10 @@ export default function TeacherChats({
           userId={teacherId}
           visible={active}
           title={studentName(current)}
-          subtitle={<PresenceBadge people={presence} userId={current.id} />}
-          peerId={current.id}
+          subtitle={
+            <PresenceBadge people={presence} userId={current.peerId ?? current.id} />
+          }
+          peerId={current.peerId ?? current.id}
           teacherId={teacherId}
           onBack={() => {
             setSelected(null);
@@ -304,9 +324,10 @@ export default function TeacherChats({
             <>
               <CallButton
                 studentId={current.id}
-                peerId={current.id}
+                peerId={current.peerId ?? current.id}
                 name={studentName(current)}
               />
+              {current.kind !== "admin" && (
               <button
                 type="button"
                 style={styles.headerButton}
@@ -317,6 +338,8 @@ export default function TeacherChats({
               >
                 ✎
               </button>
+              )}
+              {current.kind === "student" && (
               <button
                 type="button"
                 style={styles.headerButton}
@@ -340,6 +363,7 @@ export default function TeacherChats({
                   />
                 </svg>
               </button>
+              )}
             </>
           }
           panel={
@@ -411,13 +435,18 @@ export default function TeacherChats({
                   }}
                 >
                   <Avatar
-                    userId={student.id}
+                    userId={student.peerId ?? student.id}
                     name={student.full_name?.trim() || "?"}
                     size={44}
                   />
                   <span style={styles.info}>
                     <strong>{studentName(student)}</strong>
-                    <PresenceBadge people={presence} userId={student.id} />
+                    {student.kind === "admin" && <small> · Администратор</small>}
+                    {student.kind === "teacher" && <small> · Учитель</small>}
+                    <PresenceBadge
+                      people={presence}
+                      userId={student.peerId ?? student.id}
+                    />
                     <small style={styles.preview}>
                       {message
                         ? (message.sender_id === teacherId
