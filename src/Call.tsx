@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type MouseEvent,
   type ReactNode,
 } from "react";
 import { supabase } from "./supabase";
@@ -996,7 +997,9 @@ function Video({
   label,
   onBlocked,
   videoRef,
+  onClick,
 }: {
+  onClick?: (event: MouseEvent<HTMLVideoElement>) => void;
   stream?: MediaStream;
   muted?: boolean;
   style: CSSProperties;
@@ -1026,6 +1029,7 @@ function Video({
         if (videoRef) videoRef.current = element;
       }}
       style={style}
+      onClick={onClick}
       aria-label={label}
       autoPlay
       playsInline
@@ -1050,6 +1054,12 @@ function CallScreen({ calls }: { calls: Calls }) {
   const s = calls.session;
   const [small, setSmall] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  // Мессенджер: свои и чужие окна меняются местами по нажатию на маленькое окно
+  const [swapped, setSwapped] = useState(false);
+  // Кнопки скрываются во время разговора; нажатие на экран показывает их
+  const [shown, setShown] = useState(true);
+  const [tick, setTick] = useState(0);
+  const [ratio, setRatio] = useState(0);
   const [, setSecond] = useState(0);
   const remoteRef = useRef<HTMLVideoElement | null>(null);
   const block = useRef(() => setBlocked(true)).current;
@@ -1062,6 +1072,8 @@ function CallScreen({ calls }: { calls: Calls }) {
   useEffect(() => {
     setSmall(false);
     setBlocked(false);
+    setSwapped(false);
+    setShown(true);
   }, [s?.id]);
 
   const ringing = s?.phase === "incoming";
@@ -1078,6 +1090,27 @@ function CallScreen({ calls }: { calls: Calls }) {
     const timer = window.setInterval(() => setSecond((n) => n + 1), 1000);
     return () => window.clearInterval(timer);
   }, [active]);
+
+  useEffect(() => {
+    if (!active || !shown) return;
+    const timer = window.setTimeout(() => setShown(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [active, shown, tick]);
+
+  // Пропорции видео собеседника: решают, заполнять экран или вписывать
+  useEffect(() => {
+    const video = remoteRef.current;
+    if (!video) return;
+    const update = () =>
+      setRatio(video.videoHeight ? video.videoWidth / video.videoHeight : 0);
+    video.addEventListener("resize", update);
+    video.addEventListener("loadedmetadata", update);
+    update();
+    return () => {
+      video.removeEventListener("resize", update);
+      video.removeEventListener("loadedmetadata", update);
+    };
+  }, [s?.id, active]);
 
   if (!s) {
     if (!calls.note) return null;
@@ -1111,6 +1144,21 @@ function CallScreen({ calls }: { calls: Calls }) {
   const preview = s.screen ? undefined : s.local;
   const showPreview = Boolean(preview?.getVideoTracks().length) && s.camera;
   const mini = small && talking;
+  const visible = mini || !active || shown;
+  const swap = swapped && hasPicture && showPreview && !mini;
+  // Картинка заполняет экран; если пропорции сильно отличаются
+  // (например, показ экрана), вписываем целиком, чтобы ничего не обрезалось
+  const screenRatio = window.innerWidth / Math.max(1, window.innerHeight);
+  const fit: CSSProperties["objectFit"] =
+    ratio && Math.abs(Math.log(ratio / screenRatio)) < 0.45
+      ? "cover"
+      : "contain";
+  const mirror = s.facing === "user" ? "scaleX(-1)" : undefined;
+  const swapWindows = (event: MouseEvent<HTMLVideoElement>) => {
+    event.stopPropagation();
+    setSwapped((v) => !v);
+    setTick((n) => n + 1);
+  };
 
   return (
     <div
@@ -1118,13 +1166,23 @@ function CallScreen({ calls }: { calls: Calls }) {
       role="dialog"
       aria-label="Видеозвонок"
     >
-      <div style={mini ? styles.miniStage : styles.stage}>
+      <div
+        style={mini ? styles.miniStage : styles.stage}
+        onClick={() => {
+          if (active && !mini) setShown((v) => !v);
+        }}
+      >
         <Video
           stream={s.remote}
           label="Видео собеседника"
           videoRef={remoteRef}
           onBlocked={block}
-          style={{ ...styles.remote, opacity: hasPicture ? 1 : 0 }}
+          onClick={swap ? swapWindows : undefined}
+          style={
+            swap
+              ? { ...styles.pip, cursor: "pointer" }
+              : { ...styles.remote, objectFit: fit, opacity: hasPicture ? 1 : 0 }
+          }
         />
 
         {(!hasPicture || status) && (
@@ -1147,17 +1205,29 @@ function CallScreen({ calls }: { calls: Calls }) {
             stream={preview}
             muted
             label="Ваше видео"
-            style={{
-              ...styles.preview,
-              display: mini ? "none" : "block",
-              // Передняя камера показывается как зеркало
-              transform: s.facing === "user" ? "scaleX(-1)" : undefined,
-            }}
+            onClick={mini || swap || !hasPicture ? undefined : swapWindows}
+            style={
+              swap
+                ? { ...styles.remote, objectFit: "cover", transform: mirror }
+                : {
+                    ...styles.pip,
+                    cursor: hasPicture ? "pointer" : undefined,
+                    display: mini ? "none" : "block",
+                    // Передняя камера показывается как зеркало
+                    transform: mirror,
+                  }
+            }
           />
         )}
 
         {!mini && active && (
-          <div style={styles.top}>
+          <div
+            style={{
+              ...styles.top,
+              opacity: visible ? 1 : 0,
+              pointerEvents: "none",
+            }}
+          >
             {s.peer.name} · {duration(s.connectedAt)}
             {s.stats && (
               <div style={styles.traffic}>
@@ -1169,19 +1239,22 @@ function CallScreen({ calls }: { calls: Calls }) {
         )}
       </div>
 
-      {s.warning && !mini && <p style={styles.warning}>{s.warning}</p>}
-
-      {blocked && (
-        <button
-          type="button"
-          style={styles.sound}
-          onClick={() => {
-            remoteRef.current?.play().catch(() => {});
-            setBlocked(false);
-          }}
-        >
-          Включить звук
-        </button>
+      {((s.warning && !mini) || blocked) && (
+        <div style={mini ? styles.miniNotices : styles.notices}>
+          {s.warning && !mini && <p style={styles.warning}>{s.warning}</p>}
+          {blocked && (
+            <button
+              type="button"
+              style={styles.sound}
+              onClick={() => {
+                remoteRef.current?.play().catch(() => {});
+                setBlocked(false);
+              }}
+            >
+              Включить звук
+            </button>
+          )}
+        </div>
       )}
 
       {mini ? (
@@ -1198,6 +1271,14 @@ function CallScreen({ calls }: { calls: Calls }) {
           </button>
         </div>
       ) : (
+        <div
+          style={{
+            ...styles.overlay,
+            opacity: visible ? 1 : 0,
+            pointerEvents: visible ? "auto" : "none",
+          }}
+          onClickCapture={() => setTick((n) => n + 1)}
+        >
         <div style={styles.controls}>
           {talking && (
             <div style={styles.grid}>
@@ -1271,6 +1352,7 @@ function CallScreen({ calls }: { calls: Calls }) {
             )}
           </div>
         </div>
+        </div>
       )}
     </div>
   );
@@ -1331,12 +1413,33 @@ const styles = {
     borderRadius: 12,
     boxShadow: "0 8px 30px rgba(0,0,0,.5)",
   },
+  // Видео на весь экран; кнопки лежат поверх и скрываются
   stage: {
-    position: "relative" as const,
-    flex: 1,
-    minHeight: 0,
+    position: "absolute" as const,
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     touchAction: "none" as const,
   },
+  overlay: {
+    position: "absolute" as const,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 5,
+    paddingTop: 48,
+    background: "linear-gradient(transparent, rgba(0,0,0,.75))",
+    transition: "opacity .25s",
+  },
+  notices: {
+    position: "absolute" as const,
+    top: "calc(56px + env(safe-area-inset-top))",
+    left: 12,
+    maxWidth: "52%",
+    zIndex: 6,
+  },
+  miniNotices: { padding: "0 6px 6px" },
   miniStage: { position: "relative" as const, height: 190 },
   remote: {
     position: "absolute" as const,
@@ -1345,6 +1448,7 @@ const styles = {
     objectFit: "contain" as const,
   },
   center: {
+    zIndex: 2,
     position: "absolute" as const,
     top: 0,
     right: 0,
@@ -1360,23 +1464,28 @@ const styles = {
     textShadow: "0 1px 4px #000",
   },
   name: { fontSize: 24, overflowWrap: "anywhere" as const },
-  preview: {
+  // Маленькое окно в углу, как в мессенджерах: в 1,5 раза больше прежнего
+  pip: {
     position: "absolute" as const,
+    top: "max(12px, env(safe-area-inset-top))",
     right: 12,
-    bottom: 12,
-    width: "28%",
-    maxWidth: 220,
-    maxHeight: "40%",
+    zIndex: 3,
+    width: "42%",
+    maxWidth: 330,
+    maxHeight: "60%",
     objectFit: "cover" as const,
     background: "#000",
     border: "1px solid #465166",
-    borderRadius: 12,
+    borderRadius: 14,
+    boxShadow: "0 4px 18px rgba(0,0,0,.5)",
   },
   top: {
     position: "absolute" as const,
     top: "max(10px, env(safe-area-inset-top))",
     left: 12,
-    maxWidth: "calc(100% - 24px)",
+    zIndex: 4,
+    transition: "opacity .25s",
+    maxWidth: "calc(58% - 12px)",
     padding: "6px 12px",
     fontSize: 14,
     background: "rgba(0,0,0,.55)",
