@@ -159,6 +159,12 @@ export default function Chat({
     };
   }, [visible]);
 
+  const keyboardOpen = Boolean(
+    screen && window.innerHeight - screen.height > 120
+  );
+  const panelLift =
+    keyboardOpen && /iPhone|iPad|iPod/.test(navigator.userAgent) ? 56 : 0;
+
   // Пока чат открыт, страница под ним не прокручивается
   useEffect(() => {
     if (!visible) return;
@@ -630,7 +636,15 @@ export default function Chat({
         </div>
       )}
 
-      <form onSubmit={send} style={styles.composer}>
+      <form
+        onSubmit={send}
+        style={{
+          ...styles.composer,
+          // На iPhone над клавиатурой висит системная панель со стрелками и
+          // галочкой: поднимаем поле ввода выше неё
+          ...(panelLift ? { paddingBottom: 8 + panelLift } : {}),
+        }}
+      >
         <textarea
           ref={inputRef}
           style={styles.input}
