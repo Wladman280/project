@@ -7,6 +7,7 @@ import {
   useState,
   type CSSProperties,
   type MouseEvent,
+  type VideoHTMLAttributes,
   type ReactNode,
 } from "react";
 import { supabase } from "./supabase";
@@ -990,6 +991,11 @@ const ring = () => {
   }
 };
 
+type DragHandlers = Pick<
+  VideoHTMLAttributes<HTMLVideoElement>,
+  "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel"
+>;
+
 function Video({
   stream,
   muted = false,
@@ -998,8 +1004,10 @@ function Video({
   onBlocked,
   videoRef,
   onClick,
+  drag,
 }: {
   onClick?: (event: MouseEvent<HTMLVideoElement>) => void;
+  drag?: DragHandlers;
   stream?: MediaStream;
   muted?: boolean;
   style: CSSProperties;
@@ -1030,6 +1038,7 @@ function Video({
       }}
       style={style}
       onClick={onClick}
+      {...drag}
       aria-label={label}
       autoPlay
       playsInline
@@ -1060,6 +1069,16 @@ function CallScreen({ calls }: { calls: Calls }) {
   const [shown, setShown] = useState(true);
   const [tick, setTick] = useState(0);
   const [ratio, setRatio] = useState(0);
+  // Положение маленького окна: null — исходный угол, иначе где его оставили
+  const [pipPos, setPipPos] = useState<{ x: number; y: number } | null>(null);
+  const dragRef = useRef<{
+    id: number;
+    sx: number;
+    sy: number;
+    ox: number;
+    oy: number;
+    moved: boolean;
+  } | null>(null);
   const [, setSecond] = useState(0);
   const remoteRef = useRef<HTMLVideoElement | null>(null);
   const block = useRef(() => setBlocked(true)).current;
@@ -1074,7 +1093,15 @@ function CallScreen({ calls }: { calls: Calls }) {
     setBlocked(false);
     setSwapped(false);
     setShown(true);
+    setPipPos(null);
   }, [s?.id]);
+
+  // После поворота экрана окно возвращается в угол, чтобы не уйти за край
+  useEffect(() => {
+    const reset = () => setPipPos(null);
+    window.addEventListener("resize", reset);
+    return () => window.removeEventListener("resize", reset);
+  }, []);
 
   const ringing = s?.phase === "incoming";
   useEffect(() => {
@@ -1154,11 +1181,55 @@ function CallScreen({ calls }: { calls: Calls }) {
       ? "cover"
       : "contain";
   const mirror = s.facing === "user" ? "scaleX(-1)" : undefined;
-  const swapWindows = (event: MouseEvent<HTMLVideoElement>) => {
-    event.stopPropagation();
-    setSwapped((v) => !v);
-    setTick((n) => n + 1);
+  // Маленькое окно можно перетащить в любое место; короткое нажатие
+  // меняет окна местами
+  const drag: DragHandlers = {
+    onPointerDown: (e) => {
+      e.stopPropagation();
+      const box = e.currentTarget.getBoundingClientRect();
+      dragRef.current = {
+        id: e.pointerId,
+        sx: e.clientX,
+        sy: e.clientY,
+        ox: box.left,
+        oy: box.top,
+        moved: false,
+      };
+      e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    onPointerMove: (e) => {
+      const d = dragRef.current;
+      if (!d || d.id !== e.pointerId) return;
+      const dx = e.clientX - d.sx;
+      const dy = e.clientY - d.sy;
+      if (!d.moved && Math.hypot(dx, dy) < 8) return;
+      d.moved = true;
+      const maxX = window.innerWidth - e.currentTarget.offsetWidth;
+      const maxY = window.innerHeight - e.currentTarget.offsetHeight;
+      setPipPos({
+        x: Math.min(Math.max(0, d.ox + dx), Math.max(0, maxX)),
+        y: Math.min(Math.max(0, d.oy + dy), Math.max(0, maxY)),
+      });
+      setTick((n) => n + 1);
+    },
+    onPointerUp: (e) => {
+      const d = dragRef.current;
+      dragRef.current = null;
+      e.stopPropagation();
+      if (d && !d.moved && hasPicture) {
+        setSwapped((v) => !v);
+        setTick((n) => n + 1);
+      }
+    },
+    onPointerCancel: () => {
+      dragRef.current = null;
+    },
   };
+  const stopClick = (event: MouseEvent<HTMLVideoElement>) =>
+    event.stopPropagation();
+  const pipStyle: CSSProperties = pipPos
+    ? { ...styles.pip, top: pipPos.y, left: pipPos.x, right: "auto" }
+    : styles.pip;
 
   return (
     <div
@@ -1177,10 +1248,11 @@ function CallScreen({ calls }: { calls: Calls }) {
           label="Видео собеседника"
           videoRef={remoteRef}
           onBlocked={block}
-          onClick={swap ? swapWindows : undefined}
+          onClick={swap ? stopClick : undefined}
+          drag={swap ? drag : undefined}
           style={
             swap
-              ? { ...styles.pip, cursor: "pointer" }
+              ? { ...pipStyle, cursor: "grab" }
               : { ...styles.remote, objectFit: fit, opacity: hasPicture ? 1 : 0 }
           }
         />
@@ -1205,13 +1277,14 @@ function CallScreen({ calls }: { calls: Calls }) {
             stream={preview}
             muted
             label="Ваше видео"
-            onClick={mini || swap || !hasPicture ? undefined : swapWindows}
+            onClick={mini || swap ? undefined : stopClick}
+            drag={mini || swap ? undefined : drag}
             style={
               swap
                 ? { ...styles.remote, objectFit: "cover", transform: mirror }
                 : {
-                    ...styles.pip,
-                    cursor: hasPicture ? "pointer" : undefined,
+                    ...pipStyle,
+                    cursor: "grab",
                     display: mini ? "none" : "block",
                     // Передняя камера показывается как зеркало
                     transform: mirror,
@@ -1469,7 +1542,8 @@ const styles = {
     position: "absolute" as const,
     top: "max(12px, env(safe-area-inset-top))",
     right: 12,
-    zIndex: 3,
+    zIndex: 7,
+    touchAction: "none" as const,
     width: "42%",
     maxWidth: 330,
     maxHeight: "60%",
